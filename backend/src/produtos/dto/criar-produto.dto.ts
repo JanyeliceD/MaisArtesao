@@ -12,9 +12,11 @@ import {
 import { Type } from 'class-transformer';
 
 export class CriarProdutoDto {
+  @Type(() => Number)
+  @IsOptional()
   @IsInt()
   @Min(1)
-  id_artesao: number;
+  id_artesao?: number;
 
   @IsInt()
   @Min(1)
