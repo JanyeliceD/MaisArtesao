@@ -12,15 +12,46 @@
           </p>
         </div>
 
-        <v-btn
-          color="primary"
-          prepend-icon="mdi-refresh"
-          variant="tonal"
-          :loading="carregando"
-          @click="carregarUsuarios"
-        >
-          Atualizar lista
-        </v-btn>
+        <div class="d-flex flex-wrap align-center ga-2">
+          <v-text-field
+            v-model="dataInicio"
+            type="date"
+            label="Data inicial"
+            density="compact"
+            variant="outlined"
+            hide-details
+            style="max-width: 165px"
+          />
+
+          <v-text-field
+            v-model="dataFim"
+            type="date"
+            label="Data final"
+            density="compact"
+            variant="outlined"
+            hide-details
+            style="max-width: 165px"
+          />
+
+          <v-btn
+            color="error"
+            prepend-icon="mdi-file-pdf-box"
+            :loading="gerandoPdf"
+            @click="exportarPdf"
+          >
+            Relatório PDF
+          </v-btn>
+
+          <v-btn
+            color="primary"
+            prepend-icon="mdi-refresh"
+            variant="tonal"
+            :loading="carregando"
+            @click="carregarUsuarios"
+          >
+            Atualizar lista
+          </v-btn>
+        </div>
       </div>
 
       <v-alert
@@ -79,11 +110,15 @@
 import { onMounted, ref } from 'vue'
 import Navbar from '@/components/Navbar.vue'
 import { useAuthStore, type UserType } from '@/stores/auth.store'
+import { baixarRelatorioAdminPdf } from '@/services/relatorioPdf.service'
 
 const auth = useAuthStore()
 
 const carregando = ref(false)
+const gerandoPdf = ref(false)
 const erro = ref('')
+const dataInicio = ref('')
+const dataFim = ref('')
 
 const headers = [
   { title: 'Nome', key: 'nome' },
@@ -122,6 +157,25 @@ async function carregarUsuarios() {
       : 'Não foi possível carregar os usuários.'
   } finally {
     carregando.value = false
+  }
+}
+
+async function exportarPdf() {
+  gerandoPdf.value = true
+  erro.value = ''
+
+  try {
+    await baixarRelatorioAdminPdf(
+      dataInicio.value || undefined,
+      dataFim.value || undefined,
+    )
+  } catch (error: unknown) {
+    const err = error as { response?: { data?: { message?: string } } }
+    erro.value =
+      err?.response?.data?.message ||
+      'Não foi possível gerar o relatório em PDF.'
+  } finally {
+    gerandoPdf.value = false
   }
 }
 
