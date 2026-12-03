@@ -13,6 +13,7 @@ import {
 import { ProdutosService } from './produtos.service';
 import { CriarProdutoDto } from './dto/criar-produto.dto';
 import { AtualizarProdutoDto } from './dto/atualizar-produto.dto';
+import { AtualizarProdutoComEstoqueDto } from './dto/atualizar-produto-com-estoque.dto';  
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -51,26 +52,34 @@ export class ProdutosController {
     return this.service.buscarPorId(id);
   }
 
+  @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ARTESAO', 'ADMIN')
-  @Post()
-  criar(@Body() dto: CriarProdutoDto) {
+  criar(
+    @Body() dto: CriarProdutoDto,
+    @Req() req: RequestAutenticado,
+  ) {
+    if (req.user.tipo_usuario === 'ARTESAO') {
+      dto.id_artesao = req.user.id_usuario;
+  }
+
     return this.service.criar(dto);
   }
 
+  @Patch(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ARTESAO', 'ADMIN')
-  @Patch(':id')
   atualizar(
     @Param('id', ParseIntPipe) id: number,
-    @Body() dto: AtualizarProdutoDto,
+    @Body() dto: AtualizarProdutoComEstoqueDto,
+    @Req() req: RequestAutenticado,
   ) {
-    return this.service.atualizar(id, dto);
+    return this.service.atualizarComEstoque(id, dto, req.user);
   }
 
+  @Patch(':id/desativar')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ARTESAO', 'ADMIN')
-  @Patch(':id/desativar')
   desativar(
     @Param('id', ParseIntPipe) id: number,
   ) {

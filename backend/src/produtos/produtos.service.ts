@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -11,6 +12,7 @@ import { Usuario } from '../usuarios/usuario.entity';
 import { Categoria } from '../categorias/categoria.entity';
 import { CriarProdutoDto } from './dto/criar-produto.dto';
 import { AtualizarProdutoDto } from './dto/atualizar-produto.dto';
+import { AtualizarProdutoComEstoqueDto } from './dto/atualizar-produto-com-estoque.dto';
 import { MovimentacaoEstoque } from '../movimentacao-estoque/movimentacao-estoque.entity';
 import { TipoMovimentacao } from '../movimentacao-estoque/enums/tipo-movimentacao.enum';
 
@@ -236,6 +238,131 @@ export class ProdutosService {
       await this.produtosRepository.save(produto);
 
     return this.removerDadosSensiveis(produtoAtualizado);
+  }
+
+  async atualizarComEstoque(
+    id: number,
+    dto: AtualizarProdutoComEstoqueDto,
+    usuario: {
+      id_usuario: number;
+      tipo_usuario: string;
+    },
+  ) {
+    return this.dataSource.transaction(async (manager) => {
+      const produtosRepository = manager.getRepository(Produto);
+
+      const movimentacoesRepository =
+        manager.getRepository(MovimentacaoEstoque);
+
+      // 1. Busca e bloqueia o produto para evitar
+      // alterações simultâneas no mesmo registro.
+      const produto = await produtosRepository
+        .createQueryBuilder('produto')
+        .leftJoinAndSelect('produto.artesao', 'artesao')
+        .where('produto.id_produto = :id', { id })
+        .setLock('pessimistic_write', undefined, ['produto'])
+        .getOne();
+
+      if (!produto) {
+        throw new NotFoundException('Produto não encontrado.');
+      }
+
+      // 2. Verifica a propriedade do produto.
+      if (
+        usuario.tipo_usuario === 'ARTESAO' &&
+        produto.artesao.id_usuario !== usuario.id_usuario
+      ) {
+        throw new ForbiddenException(
+          'Você não pode alterar um produto de outro artesão.',
+        );
+      }
+
+      // 3. Valida a quantidade informada.
+      if (
+        dto.quantidade_estoque !== undefined &&
+        (!Number.isInteger(dto.quantidade_estoque) ||
+          dto.quantidade_estoque < 0)
+      ) {
+        throw new BadRequestException(
+          'A quantidade em estoque deve ser um inteiro não negativo.',
+        );
+      }
+
+      // 4. Guarda o estoque anterior.
+      const estoqueAnterior = produto.quantidade_estoque;
+
+      const estoqueNovo =
+        dto.quantidade_estoque ?? estoqueAnterior;
+
+      const diferenca = estoqueNovo - estoqueAnterior;
+
+      // 5. Atualiza somente os dados cadastrais.
+      if (dto.nome !== undefined) {
+        produto.nome = dto.nome;
+      }
+
+      if (dto.descricao !== undefined) {
+        produto.descricao = dto.descricao;
+      }
+
+      if (dto.preco !== undefined) {
+        produto.preco = String(dto.preco);
+      }
+
+      if (dto.id_categoria !== undefined) {
+        const categoria = await manager
+          .getRepository(Categoria)
+          .findOneBy({
+            id_categoria: dto.id_categoria,
+          });
+
+        if (!categoria) {
+          throw new NotFoundException('Categoria não encontrada.');
+        }
+
+        produto.categoria = categoria;
+      }
+
+      if (dto.imagem_url !== undefined) {
+        produto.imagem_url = dto.imagem_url;
+      }
+
+      // 6. Atualiza o estoque.
+      produto.quantidade_estoque = estoqueNovo;
+
+      const produtoSalvo = await produtosRepository.save(produto);
+
+      // 7. Registra a movimentação, somente se houve alteração.
+      if (diferenca !== 0) {
+        const movimentacao = movimentacoesRepository.create({
+          produto: produtoSalvo,
+          idProduto: produtoSalvo.id_produto,
+
+          tipoMovimentacao:
+            diferenca > 0
+              ? TipoMovimentacao.ENTRADA
+              : TipoMovimentacao.SAIDA,
+
+          quantidade: Math.abs(diferenca),
+
+          motivo:
+            diferenca > 0
+              ? 'Ajuste de estoque por edição do produto'
+              : 'Redução de estoque por edição do produto',
+        });
+
+        await movimentacoesRepository.save(movimentacao);
+      }
+
+      // 8. Retorna os dados atualizados.
+      return {
+        mensagem: 'Produto atualizado com sucesso.',
+        produto: produtoSalvo,
+        estoque_anterior: estoqueAnterior,
+        estoque_atual: produtoSalvo.quantidade_estoque,
+        movimentacao_registrada: diferenca !== 0,
+      };
+    });
   }
 
   async desativar(id: number) {
