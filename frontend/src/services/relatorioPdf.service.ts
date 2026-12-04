@@ -3,22 +3,32 @@ import autoTable from 'jspdf-autotable'
 import { api } from './api'
 
 interface ItemVendaRelatorio {
-  produto: string
+  idProduto: number
+  nomeProduto: string
   quantidade: number
   precoUnitario: number
   valorComissao: number
   valorRepasse: number
 }
 
-interface VendaRelatorio {
-  id: number
-  data: string
-  origem: 'VITRINE' | 'PRESENCIAL'
-  artesao: string
-  cliente: string
+interface PagamentoRelatorio {
+  idPagamento: number
   formaPagamento: string
+  valor: number
+  status: string
+}
+
+interface VendaRelatorio {
+  idVenda: number
+  dataVenda: string
+  status: string
+  idCliente: number
+  nomeCliente: string
+  idArtesao: number
+  nomeArtesao: string
   valorTotal: number
   itens: ItemVendaRelatorio[]
+  pagamentos: PagamentoRelatorio[]
 }
 
 interface ResumoArtesaoRelatorio {
@@ -28,18 +38,19 @@ interface ResumoArtesaoRelatorio {
   qtdVendas: number
   qtdPecasVendidas: number
   faturamento: number
-  comissaoPlataforma: number
-  valorRepasse: number
+  comissao: number
+  repasse: number
 }
 
 interface MovimentacaoEstoqueRelatorio {
-  id: number
-  data: string
-  tipo: 'ENTRADA' | 'SAIDA'
-  produto: string
-  artesao: string
+  dataMovimentacao: string
+  tipoMovimentacao: 'ENTRADA' | 'SAIDA'
   quantidade: number
-  motivo: string
+  motivo: string | null
+  idProduto: number
+  nomeProduto: string
+  idArtesao: number | null
+  nomeArtesao: string
 }
 
 interface RelatorioAdminResponse {
@@ -48,17 +59,18 @@ interface RelatorioAdminResponse {
     dataFim: string | null
     geradoEm: string
   }
-  resumoGeral: {
-    totalVendas: number
-    faturamentoTotal: number
-    totalComissao: number
-    totalRepasse: number
-    totalEntradasEstoque: number
-    totalSaidasEstoque: number
+  resumo: {
+    quantidadeVendas: number
+    faturamentoBruto: number
+    comissaoTotal: number
+    repasseTotal: number
+    totalEntradas: number
+    totalSaidas: number
+    quantidadeMovimentacoes: number
   }
-  resumoPorArtesao: ResumoArtesaoRelatorio[]
-  vendas: VendaRelatorio[]
+  artesoes: ResumoArtesaoRelatorio[]
   movimentacoes: MovimentacaoEstoqueRelatorio[]
+  vendas: VendaRelatorio[]
 }
 
 const formatarMoeda = (valor: number): string =>
@@ -67,17 +79,24 @@ const formatarMoeda = (valor: number): string =>
     currency: 'BRL',
   })
 
-const formatarDataHora = (iso: string): string =>
-  new Date(iso).toLocaleString('pt-BR', {
+const formatarDataHora = (valor?: string | Date | null): string => {
+  if (!valor) return '-'
+
+  const data = new Date(valor)
+  if (Number.isNaN(data.getTime())) return '-'
+
+  return data.toLocaleString('pt-BR', {
     dateStyle: 'short',
     timeStyle: 'short',
   })
+}
 
 export async function baixarRelatorioAdminPdf(
   dataInicio?: string,
   dataFim?: string,
 ): Promise<void> {
   const params: Record<string, string> = {}
+
   if (dataInicio) params.dataInicio = dataInicio
   if (dataFim) params.dataFim = dataFim
 
@@ -86,7 +105,17 @@ export async function baixarRelatorioAdminPdf(
     { params },
   )
 
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+  // Garante que as coleções estejam disponíveis para a montagem das tabelas.
+  const artesoes = data.artesoes ?? []
+  const vendas = data.vendas ?? []
+  const movimentacoes = data.movimentacoes ?? []
+
+  const doc = new jsPDF({
+    orientation: 'landscape',
+    unit: 'mm',
+    format: 'a4',
+  })
+
   const pageWidth = doc.internal.pageSize.getWidth()
 
   // Cabeçalho
@@ -96,23 +125,25 @@ export async function baixarRelatorioAdminPdf(
   doc.setTextColor(255, 255, 255)
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(16)
-  doc.text('MaisArtesão — Relatório Gerencial da Feira', 14, 13)
+  doc.text('MaisArtesão - Relatório Gerencial da Feira', 14, 13)
 
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(9.5)
+
   const textoPeriodo =
-    dataInicio || dataFim
-      ? `Período: ${dataInicio || 'Início'} até ${dataFim || 'Hoje'}`
+    data.periodo?.dataInicio || data.periodo?.dataFim
+      ? `Período: ${data.periodo.dataInicio || 'Início'} até ${data.periodo.dataFim || 'Hoje'}`
       : 'Período: Todo o histórico registrado'
+
   doc.text(
-    `${textoPeriodo}  |  Emitido em: ${formatarDataHora(data.periodo.geradoEm)}`,
+    `${textoPeriodo} | Emitido em: ${formatarDataHora(data.periodo?.geradoEm)}`,
     14,
     21,
   )
 
   let cursorY = 36
 
-  // 1. Resumo Geral
+  // 1. Resumo financeiro e movimentação de estoque
   doc.setTextColor(30, 41, 59)
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(12)
@@ -123,12 +154,34 @@ export async function baixarRelatorioAdminPdf(
     startY: cursorY,
     head: [['Indicador', 'Valor / Quantidade']],
     body: [
-      ['Total de Vendas Concluídas', `${data.resumoGeral.totalVendas} venda(s)`],
-      ['Faturamento Bruto Total', formatarMoeda(data.resumoGeral.faturamentoTotal)],
-      ['Comissão da Feira (10%)', formatarMoeda(data.resumoGeral.totalComissao)],
-      ['Repasse Líquido aos Artesãos (90%)', formatarMoeda(data.resumoGeral.totalRepasse)],
-      ['Entradas de Estoque (Peças)', `+ ${data.resumoGeral.totalEntradasEstoque} un.`],
-      ['Saídas de Estoque (Vendas/Baixas)', `- ${data.resumoGeral.totalSaidasEstoque} un.`],
+      [
+        'Total de Vendas Concluídas',
+        `${data.resumo?.quantidadeVendas ?? 0} venda(s)`,
+      ],
+      [
+        'Faturamento Bruto Total',
+        formatarMoeda(data.resumo?.faturamentoBruto ?? 0),
+      ],
+      [
+        'Comissão da Feira (10%)',
+        formatarMoeda(data.resumo?.comissaoTotal ?? 0),
+      ],
+      [
+        'Repasse Líquido aos Artesãos (90%)',
+        formatarMoeda(data.resumo?.repasseTotal ?? 0),
+      ],
+      [
+        'Entradas de Estoque (Peças)',
+        `+ ${data.resumo?.totalEntradas ?? 0} un.`,
+      ],
+      [
+        'Saídas de Estoque (Vendas/Baixas)',
+        `- ${data.resumo?.totalSaidas ?? 0} un.`,
+      ],
+      [
+        'Quantidade de Movimentações',
+        `${data.resumo?.quantidadeMovimentacoes ?? movimentacoes.length}`,
+      ],
     ],
     theme: 'grid',
     headStyles: { fillColor: [24, 103, 192] },
@@ -136,9 +189,10 @@ export async function baixarRelatorioAdminPdf(
     columnStyles: { 1: { halign: 'right', fontStyle: 'bold' } },
   })
 
-  cursorY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 10
+  cursorY =
+    (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 10
 
-  // 2. Consolidado por Artesão
+  // 2. Consolidado por artesão
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(12)
   doc.text('2. Consolidado por Artesão', 14, cursorY)
@@ -146,56 +200,69 @@ export async function baixarRelatorioAdminPdf(
 
   autoTable(doc, {
     startY: cursorY,
-    head: [['Artesão', 'Vendas', 'Peças', 'Faturamento', 'Comissão', 'Repasse']],
-    body: data.resumoPorArtesao.length
-      ? data.resumoPorArtesao.map((a) => [
-          a.nomeArtesao,
-          a.qtdVendas,
-          `${a.qtdPecasVendidas} un.`,
-          formatarMoeda(a.faturamento),
-          formatarMoeda(a.comissaoPlataforma),
-          formatarMoeda(a.valorRepasse),
+    head: [['Artesão', 'Especialidade', 'Vendas', 'Peças', 'Faturamento', 'Comissão', 'Repasse']],
+    body: artesoes.length
+      ? artesoes.map((artesao) => [
+          artesao.nomeArtesao,
+          artesao.especialidade || '-',
+          artesao.qtdVendas,
+          `${artesao.qtdPecasVendidas} un.`,
+          formatarMoeda(artesao.faturamento),
+          formatarMoeda(artesao.comissao),
+          formatarMoeda(artesao.repasse),
         ])
-      : [['Nenhuma venda registrada no período.', '-', '-', '-', '-', '-']],
+      : [['Nenhuma venda registrada no período.', '-', '-', '-', '-', '-', '-']],
     theme: 'striped',
     headStyles: { fillColor: [24, 103, 192] },
-    styles: { fontSize: 9 },
+    styles: { fontSize: 8.5, overflow: 'linebreak' },
   })
 
-  cursorY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 10
+  cursorY =
+    (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 10
 
-  // 3. Histórico Detalhado de Vendas
+  // 3. Histórico detalhado de vendas
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(12)
-  doc.text('3. Histórico Detalhado de Vendas (Vitrine e Presencial)', 14, cursorY)
+  doc.text('3. Histórico Detalhado de Vendas', 14, cursorY)
   cursorY += 4
 
   autoTable(doc, {
     startY: cursorY,
-    head: [['#', 'Data', 'Origem', 'Artesão', 'Itens Vendidos', 'Pagto', 'Total']],
-    body: data.vendas.length
-      ? data.vendas.map((v) => [
-          `#${v.id}`,
-          formatarDataHora(v.data),
-          v.origem,
-          v.artesao,
-          v.itens.map((i) => `${i.quantidade}x ${i.produto}`).join(', '),
-          v.formaPagamento,
-          formatarMoeda(v.valorTotal),
+    head: [['#', 'Data', 'Artesão', 'Cliente', 'Itens Vendidos', 'Pagamento', 'Total']],
+    body: vendas.length
+      ? vendas.map((venda) => [
+          `#${venda.idVenda}`,
+          formatarDataHora(venda.dataVenda),
+          venda.nomeArtesao || 'Não identificado',
+          venda.nomeCliente || 'Não identificado',
+          (venda.itens ?? [])
+            .map((item) => `${item.quantidade}x ${item.nomeProduto}`)
+            .join(', ') || '-',
+          (venda.pagamentos ?? [])
+            .map((pagamento) => pagamento.formaPagamento)
+            .filter(Boolean)
+            .join(', ') || 'Não informado',
+          formatarMoeda(venda.valorTotal),
         ])
-      : [['-', '-', '-', 'Nenhuma venda no período.', '-', '-', '-']],
+      : [['-', '-', '-', '-', 'Nenhuma venda no período.', '-', '-']],
     theme: 'striped',
     headStyles: { fillColor: [24, 103, 192] },
-    styles: { fontSize: 8.5 },
+    styles: { fontSize: 8, overflow: 'linebreak', cellPadding: 2 },
     columnStyles: {
-      4: { cellWidth: 52 },
-      6: { halign: 'right', fontStyle: 'bold' },
+      0: { cellWidth: 12 },
+      1: { cellWidth: 25 },
+      2: { cellWidth: 35 },
+      3: { cellWidth: 35 },
+      4: { cellWidth: 65 },
+      5: { cellWidth: 30 },
+      6: { cellWidth: 25, halign: 'right', fontStyle: 'bold' },
     },
   })
 
-  cursorY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 10
+  cursorY =
+    (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 10
 
-  // 4. Movimentações de Estoque
+  // 4. Movimentações de estoque
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(12)
   doc.text('4. Movimentações de Estoque (Entradas e Saídas)', 14, cursorY)
@@ -203,22 +270,35 @@ export async function baixarRelatorioAdminPdf(
 
   autoTable(doc, {
     startY: cursorY,
-    head: [['Data', 'Tipo', 'Produto', 'Artesão', 'Qtd', 'Motivo']],
-    body: data.movimentacoes.length
-      ? data.movimentacoes.map((m) => [
-          formatarDataHora(m.data),
-          m.tipo,
-          m.produto,
-          m.artesao,
-          m.tipo === 'ENTRADA' ? `+${m.quantidade}` : `-${m.quantidade}`,
-          m.motivo,
+    head: [['Data', 'Tipo', 'Produto', 'Artesão', 'Qtd.', 'Motivo']],
+    body: movimentacoes.length
+      ? movimentacoes.map((movimentacao) => [
+          formatarDataHora(movimentacao.dataMovimentacao),
+          movimentacao.tipoMovimentacao,
+          movimentacao.nomeProduto,
+          movimentacao.nomeArtesao || 'Não identificado',
+          movimentacao.tipoMovimentacao === 'ENTRADA'
+            ? `+${movimentacao.quantidade}`
+            : `-${movimentacao.quantidade}`,
+          movimentacao.motivo || '-',
         ])
       : [['-', '-', 'Nenhuma movimentação registrada.', '-', '-', '-']],
     theme: 'striped',
     headStyles: { fillColor: [24, 103, 192] },
-    styles: { fontSize: 8.5 },
+    styles: { fontSize: 8.5, overflow: 'linebreak', cellPadding: 2 },
+    columnStyles: {
+      0: { cellWidth: 30 },
+      1: { cellWidth: 25 },
+      2: { cellWidth: 55 },
+      3: { cellWidth: 45 },
+      4: { cellWidth: 18, halign: 'right' },
+      5: { cellWidth: 'auto' },
+    },
   })
 
-  const nomeArquivo = `relatorio-maisartesao-${new Date().toISOString().slice(0, 10)}.pdf`
+  const nomeArquivo = `relatorio-maisartesao-${new Date()
+    .toISOString()
+    .slice(0, 10)}.pdf`
+
   doc.save(nomeArquivo)
 }

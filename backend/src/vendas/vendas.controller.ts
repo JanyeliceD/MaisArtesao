@@ -4,6 +4,7 @@ import { Get,
   Post,
   Req,
   UseGuards,
+  Query,
 } from '@nestjs/common';
 
 import { VendasService } from './vendas.service';
@@ -41,14 +42,14 @@ export class VendasController {
     );
   }
 
-@Get('minhas')
-@UseGuards(JwtAuthGuard) // use o mesmo guard que você já usa na rota de criar venda pela vitrine
-async listarMinhasVendas(@Req() req: any) {
-  const idUsuario = Number(
-    req.user?.id_usuario ?? req.user?.idUsuario ?? req.user?.sub ?? req.user?.id,
-  );
-  return this.vendasService.listarMinhasVendas(idUsuario);
-}
+  @Get('minhas')
+  @UseGuards(JwtAuthGuard) // use o mesmo guard que você já usa na rota de criar venda pela vitrine
+  async listarMinhasVendas(@Req() req: any) {
+    const idUsuario = Number(
+      req.user?.id_usuario ?? req.user?.idUsuario ?? req.user?.sub ?? req.user?.id,
+    );
+    return this.vendasService.listarMinhasVendas(idUsuario);
+  }
 
   // Venda presencial registrada pelo artesão.
   @Post('presencial')
@@ -67,5 +68,17 @@ async listarMinhasVendas(@Req() req: any) {
   @Roles(TipoUsuario.ARTESAO)
   listarVendasDoArtesao(@Req() req: RequestAutenticado) {
     return this.vendasService.listarVendasDoArtesao(req.user.id_usuario);
+  }
+
+  @Get('relatorio-admin')
+  @Roles(TipoUsuario.ADMIN)
+  gerarRelatorioAdmin(
+    @Query('dataInicio') dataInicio?: string,
+    @Query('dataFim') dataFim?: string,
+  ) {
+    return this.vendasService.gerarRelatorioAdmin(
+      dataInicio,
+      dataFim,
+    );
   }
 }

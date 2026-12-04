@@ -120,6 +120,315 @@ export class VendasService {
   });
 }
 
+  async gerarRelatorioAdmin(
+    dataInicio?: string,
+    dataFim?: string,
+  ) {
+    // 1. Validação dos filtros de período.
+    const validarData = (data?: string): boolean => {
+      if (!data) return true;
+
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) {
+        return false;
+      }
+
+      const [ano, mes, dia] = data.split('-').map(Number);
+      const dataValidada = new Date(Date.UTC(ano, mes - 1, dia));
+
+      return (
+        dataValidada.getUTCFullYear() === ano &&
+        dataValidada.getUTCMonth() === mes - 1 &&
+        dataValidada.getUTCDate() === dia
+      );
+    };
+
+    if (!validarData(dataInicio) || !validarData(dataFim)) {
+      throw new BadRequestException(
+        'Informe datas válidas no formato YYYY-MM-DD.',
+      );
+    }
+
+    if (dataInicio && dataFim && dataInicio > dataFim) {
+      throw new BadRequestException(
+        'A data inicial não pode ser posterior à data final.',
+      );
+    }
+
+    // O limite final é exclusivo: início do dia seguinte.
+    const obterDiaSeguinte = (data: string): string => {
+      const [ano, mes, dia] = data.split('-').map(Number);
+      const proximoDia = new Date(
+        Date.UTC(ano, mes - 1, dia + 1),
+      );
+
+      return [
+        proximoDia.getUTCFullYear(),
+        String(proximoDia.getUTCMonth() + 1).padStart(2, '0'),
+        String(proximoDia.getUTCDate()).padStart(2, '0'),
+      ].join('-');
+    };
+
+    // 2. Consulta das vendas.
+    // Somente vendas concluídas entram no resumo financeiro.
+
+    const vendasQuery = this.vendasRepository
+      .createQueryBuilder('venda')
+      .leftJoinAndSelect('venda.cliente', 'cliente')
+      .leftJoinAndSelect('cliente.usuario', 'clienteUsuario')
+      .leftJoinAndSelect('venda.artesao', 'artesao')
+      .leftJoinAndSelect('artesao.usuario', 'artesaoUsuario')
+      .leftJoinAndSelect('venda.itens', 'itens')
+      .leftJoinAndSelect('itens.produto', 'produto')
+      .leftJoinAndSelect('venda.pagamentos', 'pagamentos')
+      .where('venda.status = :status', {
+        status: 'CONCLUIDA',
+      })
+      .orderBy('venda.dataVenda', 'DESC');
+
+    if (dataInicio) {
+      vendasQuery.andWhere(
+        'venda.dataVenda >= :dataInicio',
+        {
+          dataInicio: `${dataInicio} 00:00:00`,
+        },
+      );
+    }
+
+    if (dataFim) {
+      vendasQuery.andWhere(
+        'venda.dataVenda < :dataFim',
+        {
+          dataFim: `${obterDiaSeguinte(dataFim)} 00:00:00`,
+        },
+      );
+    }
+
+    const vendas = await vendasQuery.getMany();
+
+    // 3. Consulta das movimentações de estoque.
+
+    const movRepository =
+      this.dataSource.getRepository(MovimentacaoEstoque);
+
+    const movQuery = movRepository
+      .createQueryBuilder('mov')
+      .leftJoinAndSelect('mov.produto', 'produto')
+      .leftJoinAndSelect('produto.artesao', 'artesao')
+      .orderBy('mov.dataMovimentacao', 'DESC');
+
+    if (dataInicio) {
+      movQuery.andWhere(
+        'mov.dataMovimentacao >= :dataInicio',
+        {
+          dataInicio: `${dataInicio} 00:00:00`,
+        },
+      );
+    }
+
+    if (dataFim) {
+      movQuery.andWhere(
+        'mov.dataMovimentacao < :dataFim',
+        {
+          dataFim: `${obterDiaSeguinte(dataFim)} 00:00:00`,
+        },
+      );
+    }
+
+    const movimentacoes = await movQuery.getMany();
+
+    // 4. Consolidação financeira.
+    // Utiliza centavos para evitar erros de arredondamento.
+
+    let faturamentoCentavos = 0;
+    let comissaoCentavos = 0;
+    let repasseCentavos = 0;
+
+    type ResumoArtesao = {
+      idArtesao: number;
+      nomeArtesao: string;
+      especialidade: string;
+      qtdVendas: number;
+      qtdPecasVendidas: number;
+      faturamentoCentavos: number;
+      comissaoCentavos: number;
+      repasseCentavos: number;
+      vendasIds: Set<number>;
+    };
+
+    const resumoPorArtesaoMap = new Map<
+      number,
+      ResumoArtesao
+    >();
+
+    for (const venda of vendas) {
+      if (!venda.artesao) {
+        continue;
+      }
+
+      const artesao = venda.artesao;
+      const idArtesao = venda.idArtesao;
+
+      let resumo = resumoPorArtesaoMap.get(idArtesao);
+
+      if (!resumo) {
+        resumo = {
+          idArtesao,
+          nomeArtesao: artesao.usuario.nome,
+          especialidade: artesao.especialidade,
+          qtdVendas: 0,
+          qtdPecasVendidas: 0,
+          faturamentoCentavos: 0,
+          comissaoCentavos: 0,
+          repasseCentavos: 0,
+          vendasIds: new Set<number>(),
+        };
+
+        resumoPorArtesaoMap.set(idArtesao, resumo);
+      }
+
+      resumo.vendasIds.add(venda.idVenda);
+
+      for (const item of venda.itens ?? []) {
+        const quantidade = Number(item.quantidade);
+
+        const precoCentavos = Math.round(
+          Number(item.precoUnitario) * 100,
+        );
+
+        const valorItemCentavos =
+          precoCentavos * quantidade;
+
+        const comissaoItemCentavos = Math.round(
+          Number(item.valorComissao) * 100,
+        );
+
+        const repasseItemCentavos = Math.round(
+          Number(item.valorRepasse) * 100,
+        );
+
+        faturamentoCentavos += valorItemCentavos;
+        comissaoCentavos += comissaoItemCentavos;
+        repasseCentavos += repasseItemCentavos;
+
+        resumo.qtdPecasVendidas += quantidade;
+        resumo.faturamentoCentavos += valorItemCentavos;
+        resumo.comissaoCentavos += comissaoItemCentavos;
+        resumo.repasseCentavos += repasseItemCentavos;
+      }
+    }
+
+    // 5. Finaliza o consolidado por artesão.
+
+    const resumoPorArtesao = Array.from(
+      resumoPorArtesaoMap.values(),
+    )
+      .map((artesao) => ({
+        idArtesao: artesao.idArtesao,
+        nomeArtesao: artesao.nomeArtesao,
+        especialidade: artesao.especialidade,
+        qtdVendas: artesao.vendasIds.size,
+        qtdPecasVendidas: artesao.qtdPecasVendidas,
+        faturamento: artesao.faturamentoCentavos / 100,
+        comissao: artesao.comissaoCentavos / 100,
+        repasse: artesao.repasseCentavos / 100,
+      }))
+      .sort((a, b) =>
+        a.nomeArtesao.localeCompare(b.nomeArtesao),
+      );
+
+    // 6. Consolidação das movimentações de estoque.
+
+    const entradas = movimentacoes.filter(
+      (mov) =>
+        mov.tipoMovimentacao === TipoMovimentacao.ENTRADA,
+    );
+
+    const saidas = movimentacoes.filter(
+      (mov) =>
+        mov.tipoMovimentacao === TipoMovimentacao.SAIDA,
+    );
+
+    const totalEntradas = entradas.reduce(
+      (total, mov) => total + Number(mov.quantidade),
+      0,
+    );
+
+    const totalSaidas = saidas.reduce(
+      (total, mov) => total + Number(mov.quantidade),
+      0,
+    );
+
+    // 7. Monta o histórico detalhado de vendas.
+
+    const vendasDetalhadas = vendas.map((venda) => ({
+      idVenda: venda.idVenda,
+      dataVenda: venda.dataVenda,
+      status: venda.status,
+      idCliente: venda.idCliente,
+      nomeCliente:
+        venda.cliente?.usuario?.nome ?? 'Cliente não identificado',
+
+      idArtesao: venda.idArtesao,
+      nomeArtesao:
+        venda.artesao?.usuario?.nome ?? 'Artesão não identificado',
+
+      valorTotal: Number(venda.valorTotal),
+
+      itens: (venda.itens ?? []).map((item) => ({
+        idProduto: item.idProduto,
+        nomeProduto: item.produto?.nome ?? 'Produto não identificado',
+        quantidade: Number(item.quantidade),
+        precoUnitario: Number(item.precoUnitario),
+        valorComissao: Number(item.valorComissao),
+        valorRepasse: Number(item.valorRepasse),
+      })),
+
+      pagamentos: (venda.pagamentos ?? []).map((pagamento) => ({
+        idPagamento: pagamento.idPagamento,
+        formaPagamento: pagamento.formaPagamento,
+        valor: Number(pagamento.valor),
+        status: pagamento.status,
+      })),
+    }));
+
+    // 8. Retorna os dados para o frontend gerar o PDF.
+
+    return {
+      periodo: {
+        dataInicio: dataInicio ?? null,
+        dataFim: dataFim ?? null,
+        geradoEm: new Date(),
+      },
+
+      resumo: {
+        quantidadeVendas: vendas.length,
+        faturamentoBruto: faturamentoCentavos / 100,
+        comissaoTotal: comissaoCentavos / 100,
+        repasseTotal: repasseCentavos / 100,
+        totalEntradas,
+        totalSaidas,
+        quantidadeMovimentacoes: movimentacoes.length,
+      },
+
+      artesoes: resumoPorArtesao,
+
+      movimentacoes: movimentacoes.map((mov) => ({
+        dataMovimentacao: mov.dataMovimentacao,
+        tipoMovimentacao: mov.tipoMovimentacao,
+        quantidade: Number(mov.quantidade),
+        motivo: mov.motivo,
+        idProduto: mov.idProduto,
+        nomeProduto: mov.produto?.nome ?? 'Produto não identificado',
+        idArtesao: mov.produto?.artesao?.id_usuario ?? null,
+        nomeArtesao:
+          mov.produto?.artesao?.nome ??
+          'Artesão não identificado',
+      })),
+
+      vendas: vendasDetalhadas,
+    };
+  }
+
   private async criarVenda(
     itensSolicitados: ItemSolicitado[],
     formaPagamento: FormaPagamento,
