@@ -371,7 +371,18 @@ const abrirModalEdicao = (item: ProductFormData) => {
 
 const salvarProduto = async (dados: ProductFormData) => {
   salvandoPeca.value = true
+
   try {
+    // Validação adicional antes de enviar a requisição.
+    if (
+      !Number.isInteger(dados.quantidade_estoque) ||
+      dados.quantidade_estoque < 0
+    ) {
+      throw new Error(
+        'A quantidade em estoque deve ser um inteiro não negativo.',
+      )
+    }
+
     const dadosProduto = {
       nome: dados.nome,
       descricao: dados.descricao,
@@ -382,17 +393,34 @@ const salvarProduto = async (dados: ProductFormData) => {
     }
 
     if (dados.id) {
-      await api.patch(`/produtos/${dados.id}`, dadosProduto)
+      // Atualiza cadastro e estoque na mesma transação do backend.
+      await api.patch(
+        `/produtos/${dados.id}`,
+        dadosProduto,
+      )
     } else {
+      // Cadastra produto e registra o estoque inicial.
       await api.post('/produtos', dadosProduto)
     }
 
     await carregarProdutos()
+
     dialogPeca.value = false
-    aviso.value = dados.id ? 'Peça atualizada com sucesso!' : 'Peça cadastrada com sucesso!'
+
+    aviso.value = dados.id
+      ? 'Peça atualizada com sucesso!'
+      : 'Peça cadastrada com sucesso!'
+
     avisoAberto.value = true
   } catch (error: any) {
     console.error('Erro ao salvar produto:', error)
+
+    aviso.value =
+      error.response?.data?.message ||
+      error.message ||
+      'Não foi possível salvar o produto.'
+
+    avisoAberto.value = true
   } finally {
     salvandoPeca.value = false
   }

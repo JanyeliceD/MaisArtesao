@@ -18,19 +18,19 @@ import { Cliente } from './clientes/cliente.entity';
 import { MovimentacaoEstoque } from './movimentacao-estoque/movimentacao-estoque.entity';
 import { ItemVenda } from './vendas/item-venda.entity';
 import { Venda } from './vendas/venda.entity';
-import { MovimentacaoEstoqueModule } from './movimentacao-estoque/movimentacao-estoque.module';
 import { VendasModule } from './vendas/vendas.module';
-import { PagamentosModule } from './pagamentos/pagamentos.module';
+
 
 @Module({
   imports: [
-    ConfigModule.forRoot(),
+    ConfigModule.forRoot({ isGlobal: true }),
     TypeOrmModule.forRoot({
       type: 'postgres',
-      url: process.env.DATABASE_URL,
-      ssl: {
-        rejectUnauthorized: false,
-      },
+      host: process.env.DB_HOST,
+      port: Number(process.env.DB_PORT),
+      username: process.env.DB_USERNAME,
+      password: process.env.DB_PASSWORD,
+      database: process.env.DB_DATABASE,
       entities: [Usuario, Produto, Categoria, Artesao, MovimentacaoEstoque, ItemVenda, Venda, Cliente, Pagamento],
       synchronize: true,
     }),
@@ -39,22 +39,10 @@ import { PagamentosModule } from './pagamentos/pagamentos.module';
     ProdutosModule,
     CategoriasModule,
     ArtesaoModule,
-    MovimentacaoEstoqueModule,
     VendasModule,
-    PagamentosModule,
+   
   ],
   controllers: [AppController],
   providers: [AppService],
 })
 export class AppModule {}
-
-//TypeOrmModule.forRoot({
-      //type: 'postgres',
-     // host: process.env.DB_HOST,
-      //port: Number(process.env.DB_PORT),
-      //username: process.env.DB_USERNAME,
-      //password: process.env.DB_PASSWORD,
-      ///database: process.env.DB_DATABASE,
-      //entities: [Usuario, Produto, Categoria, Artesao, MovimentacaoEstoque, ItemVenda, Venda, Cliente, Pagamento],
-      //synchronize: true,
-    //}),
