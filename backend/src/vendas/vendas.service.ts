@@ -36,8 +36,8 @@ type ItemSolicitado = {
 
 @Injectable()
 export class VendasService {
-  // Percentual inicial de comissão: 10%.
-  private readonly percentualComissao = 10;
+  // Percentual inicial de comissão: 15%.
+  private readonly percentualComissao = 15;
 
   constructor(
     @InjectRepository(Venda)

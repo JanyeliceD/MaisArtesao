@@ -15,14 +15,34 @@ const vuetify = createVuetify({
   components,
   directives,
   theme: {
-    defaultTheme: 'light',
+    defaultTheme: 'artesaoClaro',
     themes: {
-      light: {
+      artesaoClaro: {
+        dark: false,
         colors: {
-          primary: '#1867C0',
-          secondary: '#5CBBF6',
+          background: '#FBF7F2',
+          surface: '#FFFFFF',
+          'surface-variant': '#F5EDE3',
+          primary: '#D95D24',
+          'on-primary': '#FFFFFF',
+          secondary: '#E88D34',
+          'on-secondary': '#FFFFFF',
+          error: '#C83E37',
+          warning: '#E59A24',
+          success: '#2E7D52',
+          info: '#D97724',
+          'on-background': '#1F1B18',
+          'on-surface': '#1F1B18',
         },
       },
+    },
+  },
+  defaults: {
+    VBtn: {
+      rounded: 'lg',
+    },
+    VCard: {
+      rounded: 'lg',
     },
   },
 })

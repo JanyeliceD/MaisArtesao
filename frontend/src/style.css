@@ -1,10 +1,64 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
 
-:root { font-family: 'DM Sans', sans-serif; font-synthesis: none; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
-html { min-width: 320px; background: #f6f8fb; }
-body { margin: 0; min-width: 320px; min-height: 100vh; }
-#app { min-height: 100vh; }
-h1, h2, h3, .v-card-title { font-family: 'Manrope', 'DM Sans', sans-serif !important; }
-.auth-page { background: radial-gradient(circle at top left, #dceeff 0, transparent 36%), linear-gradient(135deg, #f6f8fb 0%, #eef3f9 100%); }
-.page-container { max-width: 1180px; }
-a { text-decoration: none; }
+:root {
+  font-family: 'DM Sans', sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  --terra-bg: #fbf7f2;
+  --terra-surface: #ffffff;
+  --terra-border: #eadccf;
+  --terra-ink: #1f1b18;
+  --terra-primary: #d95d24;
+  --terra-amber: #e88d34;
+}
+
+html,
+body,
+#app,
+.v-application {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: var(--terra-bg) !important;
+  color: var(--terra-ink);
+}
+
+h1,
+h2,
+h3,
+.v-card-title {
+  font-family: 'Manrope', 'DM Sans', sans-serif !important;
+  color: var(--terra-ink);
+}
+
+.auth-page {
+  background:
+    radial-gradient(circle at top left, rgba(217, 93, 36, 0.16) 0%, transparent 45%),
+    radial-gradient(circle at bottom right, rgba(232, 141, 52, 0.14) 0%, transparent 45%),
+    linear-gradient(135deg, #ffffff 0%, #fbf5ed 100%);
+}
+
+.v-card--variant-outlined {
+  border-color: var(--terra-border) !important;
+  background-color: var(--terra-surface);
+  box-shadow: 0 2px 12px rgba(217, 93, 36, 0.05);
+}
+
+.v-table {
+  background: transparent !important;
+}
+
+.v-table thead th {
+  color: var(--terra-ink) !important;
+  font-weight: 700 !important;
+  background-color: #f8f0e6;
+}
+
+.page-container {
+  max-width: 1180px;
+}
+
+a {
+  text-decoration: none;
+}
