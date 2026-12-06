@@ -20,19 +20,46 @@ import { ItemVenda } from './vendas/item-venda.entity';
 import { Venda } from './vendas/venda.entity';
 import { VendasModule } from './vendas/vendas.module';
 
+const entities = [
+  Usuario,
+  Produto,
+  Categoria,
+  Artesao,
+  MovimentacaoEstoque,
+  ItemVenda,
+  Venda,
+  Cliente,
+  Pagamento,
+];
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
-    TypeOrmModule.forRoot({
-      type: 'postgres',
-      host: process.env.DB_HOST,
-      port: Number(process.env.DB_PORT),
-      username: process.env.DB_USERNAME,
-      password: process.env.DB_PASSWORD,
-      database: process.env.DB_DATABASE,
-      entities: [Usuario, Produto, Categoria, Artesao, MovimentacaoEstoque, ItemVenda, Venda, Cliente, Pagamento],
-      synchronize: true,
+    TypeOrmModule.forRootAsync({
+      useFactory: () => {
+        const databaseUrl = process.env.DATABASE_URL;
+
+        if (databaseUrl) {
+          return {
+            type: 'postgres',
+            url: databaseUrl,
+            ssl: { rejectUnauthorized: false },
+            entities,
+            synchronize: true,
+          };
+        }
+
+        return {
+          type: 'postgres',
+          host: process.env.DB_HOST,
+          port: Number(process.env.DB_PORT),
+          username: process.env.DB_USERNAME,
+          password: process.env.DB_PASSWORD,
+          database: process.env.DB_DATABASE,
+          entities,
+          synchronize: true,
+        };
+      },
     }),
     UsuariosModule,
     AuthModule,
@@ -40,7 +67,6 @@ import { VendasModule } from './vendas/vendas.module';
     CategoriasModule,
     ArtesaoModule,
     VendasModule,
-   
   ],
   controllers: [AppController],
   providers: [AppService],
