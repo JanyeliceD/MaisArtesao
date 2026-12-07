@@ -94,30 +94,24 @@ export class VendasService {
   });
 }
   async listarVendasDoArtesao(idUsuario: number) {
-  return this.vendasRepository.find({
-    where: {
-      artesao: {
-        usuario: {
-          id_usuario: idUsuario,
-        },
-      },
-    },
-    relations: {
-      cliente: {
-        usuario: true,
-      },
-      artesao: {
-        usuario: true,
-      },
-      itens: {
-        produto: true,
-      },
-      pagamentos: true,
-    },
-    order: {
-      dataVenda: 'DESC',
-    },
-  });
+  return this.vendasRepository
+    .createQueryBuilder('venda')
+    .innerJoin('venda.itens', 'item')
+    .innerJoin('item.produto', 'produto')
+    .innerJoin('produto.artesao', 'artesaoUsuario')
+    .leftJoinAndSelect('venda.cliente', 'cliente')
+    .leftJoinAndSelect('cliente.usuario', 'clienteUsuario')
+    .leftJoinAndSelect('venda.artesao', 'artesao')
+    .leftJoinAndSelect('artesao.usuario', 'artesaoPerfil')
+    .leftJoinAndSelect('venda.itens', 'itens')
+    .leftJoinAndSelect('itens.produto', 'produtoDetalhe')
+    .leftJoinAndSelect('venda.pagamentos', 'pagamentos')
+    .where('artesaoUsuario.id_usuario = :idUsuario', {
+      idUsuario,
+    })
+    .distinct(true)
+    .orderBy('venda.dataVenda', 'DESC')
+    .getMany();
 }
 
   async gerarRelatorioAdmin(
@@ -179,6 +173,7 @@ export class VendasService {
       .leftJoinAndSelect('artesao.usuario', 'artesaoUsuario')
       .leftJoinAndSelect('venda.itens', 'itens')
       .leftJoinAndSelect('itens.produto', 'produto')
+      .leftJoinAndSelect('produto.artesao', 'produtoArtesao')
       .leftJoinAndSelect('venda.pagamentos', 'pagamentos')
       .where('venda.status = :status', {
         status: 'CONCLUIDA',
@@ -260,34 +255,22 @@ export class VendasService {
       ResumoArtesao
     >();
 
+    const artesoes = await this.dataSource
+      .getRepository(Artesao)
+      .find({
+        relations: {
+          usuario: true,
+        },
+      });
+
+    const artesoesPorUsuario = new Map(
+      artesoes.map((artesao) => [
+        artesao.usuario.id_usuario,
+        artesao,
+      ]),
+    );
+
     for (const venda of vendas) {
-      if (!venda.artesao) {
-        continue;
-      }
-
-      const artesao = venda.artesao;
-      const idArtesao = venda.idArtesao;
-
-      let resumo = resumoPorArtesaoMap.get(idArtesao);
-
-      if (!resumo) {
-        resumo = {
-          idArtesao,
-          nomeArtesao: artesao.usuario.nome,
-          especialidade: artesao.especialidade,
-          qtdVendas: 0,
-          qtdPecasVendidas: 0,
-          faturamentoCentavos: 0,
-          comissaoCentavos: 0,
-          repasseCentavos: 0,
-          vendasIds: new Set<number>(),
-        };
-
-        resumoPorArtesaoMap.set(idArtesao, resumo);
-      }
-
-      resumo.vendasIds.add(venda.idVenda);
-
       for (const item of venda.itens ?? []) {
         const quantidade = Number(item.quantidade);
 
@@ -299,16 +282,58 @@ export class VendasService {
           precoCentavos * quantidade;
 
         const comissaoItemCentavos = Math.round(
-          Number(item.valorComissao) * 100,
+          Number(item.valorComissao ?? 0) * 100,
         );
 
         const repasseItemCentavos = Math.round(
-          Number(item.valorRepasse) * 100,
+          Number(item.valorRepasse ?? 0) * 100,
         );
 
+        // O financeiro geral é calculado independentemente
+        // de o perfil do artesão estar disponível.
         faturamentoCentavos += valorItemCentavos;
         comissaoCentavos += comissaoItemCentavos;
         repasseCentavos += repasseItemCentavos;
+
+        // Identifica o usuário proprietário do produto.
+        const usuarioArtesao = item.produto?.artesao;
+
+        if (!usuarioArtesao) {
+          continue;
+        }
+
+        // Localiza o cadastro complementar do artesão.
+        const artesao = artesoesPorUsuario.get(
+          usuarioArtesao.id_usuario,
+        );
+
+        if (!artesao) {
+          continue;
+        }
+
+        const idArtesao = artesao.id_artesao;
+
+        let resumo = resumoPorArtesaoMap.get(idArtesao);
+
+        if (!resumo) {
+          resumo = {
+            idArtesao,
+            nomeArtesao: artesao.usuario.nome,
+            especialidade: artesao.especialidade,
+            qtdVendas: 0,
+            qtdPecasVendidas: 0,
+            faturamentoCentavos: 0,
+            comissaoCentavos: 0,
+            repasseCentavos: 0,
+            vendasIds: new Set<number>(),
+          };
+
+          resumoPorArtesaoMap.set(idArtesao, resumo);
+        }
+
+        // Uma venda é contabilizada uma única vez
+        // para cada artesão, mesmo que tenha vários itens.
+        resumo.vendasIds.add(venda.idVenda);
 
         resumo.qtdPecasVendidas += quantidade;
         resumo.faturamentoCentavos += valorItemCentavos;
@@ -360,36 +385,73 @@ export class VendasService {
 
     // 7. Monta o histórico detalhado de vendas.
 
-    const vendasDetalhadas = vendas.map((venda) => ({
-      idVenda: venda.idVenda,
-      dataVenda: venda.dataVenda,
-      status: venda.status,
-      idCliente: venda.idCliente,
-      nomeCliente:
-        venda.cliente?.usuario?.nome ?? 'Cliente não identificado',
+    const vendasDetalhadas = vendas.map((venda) => {
+      const artesoesDaVenda = new Map<
+        number,
+        { idUsuario: number; nome: string }
+      >();
 
-      idArtesao: venda.idArtesao,
-      nomeArtesao:
-        venda.artesao?.usuario?.nome ?? 'Artesão não identificado',
+      for (const item of venda.itens ?? []) {
+        const usuarioArtesao = item.produto?.artesao;
 
-      valorTotal: Number(venda.valorTotal),
+        if (usuarioArtesao) {
+          artesoesDaVenda.set(usuarioArtesao.id_usuario, {
+            idUsuario: usuarioArtesao.id_usuario,
+            nome: usuarioArtesao.nome,
+          });
+        }
+      }
 
-      itens: (venda.itens ?? []).map((item) => ({
-        idProduto: item.idProduto,
-        nomeProduto: item.produto?.nome ?? 'Produto não identificado',
-        quantidade: Number(item.quantidade),
-        precoUnitario: Number(item.precoUnitario),
-        valorComissao: Number(item.valorComissao),
-        valorRepasse: Number(item.valorRepasse),
-      })),
+      const listaArtesoes = Array.from(artesoesDaVenda.values());
 
-      pagamentos: (venda.pagamentos ?? []).map((pagamento) => ({
-        idPagamento: pagamento.idPagamento,
-        formaPagamento: pagamento.formaPagamento,
-        valor: Number(pagamento.valor),
-        status: pagamento.status,
-      })),
-    }));
+      return {
+        idVenda: venda.idVenda,
+        dataVenda: venda.dataVenda,
+        status: venda.status,
+        idCliente: venda.idCliente,
+
+        nomeCliente:
+          venda.cliente?.usuario?.nome ?? 'Cliente não identificado',
+
+        // Compatibilidade com o campo antigo.
+        idArtesao:
+          listaArtesoes.length === 1
+            ? listaArtesoes[0].idUsuario
+            : null,
+
+        // Exibe todos os artesãos envolvidos na venda.
+        nomeArtesao:
+          listaArtesoes.length > 0
+            ? listaArtesoes.map((artesao) => artesao.nome).join(', ')
+            : venda.artesao?.usuario?.nome ?? 'Artesão não identificado',
+
+        artesoes: listaArtesoes,
+
+        valorTotal: Number(venda.valorTotal),
+
+        itens: (venda.itens ?? []).map((item) => ({
+          idProduto: item.idProduto,
+          nomeProduto: item.produto?.nome ?? 'Produto não identificado',
+
+          idArtesao: item.produto?.artesao?.id_usuario ?? null,
+
+          nomeArtesao:
+            item.produto?.artesao?.nome ?? 'Artesão não identificado',
+
+          quantidade: Number(item.quantidade),
+          precoUnitario: Number(item.precoUnitario),
+          valorComissao: Number(item.valorComissao ?? 0),
+          valorRepasse: Number(item.valorRepasse ?? 0),
+        })),
+
+        pagamentos: (venda.pagamentos ?? []).map((pagamento) => ({
+          idPagamento: pagamento.idPagamento,
+          formaPagamento: pagamento.formaPagamento,
+          valor: Number(pagamento.valor),
+          status: pagamento.status,
+        })),
+      };
+    });
 
     // 8. Retorna os dados para o frontend gerar o PDF.
 
@@ -608,29 +670,31 @@ export class VendasService {
         ),
       );
 
-      if (idsUsuariosArtesoes.size !== 1) {
-        throw new BadRequestException(
-          'Uma venda deve conter produtos de apenas um artesão.',
-        );
-      }
-
       const idUsuarioArtesao = [...idsUsuariosArtesoes][0];
 
       // 5. Verifica se o artesão autenticado é proprietário dos produtos.
-      if (
-        origem === 'PRESENCIAL' &&
-        idUsuarioArtesao !== usuario.id_usuario
-      ) {
-        throw new ForbiddenException(
-          'Você só pode registrar vendas dos seus próprios produtos.',
+      if (origem === 'PRESENCIAL') {
+        const produtos = [
+          ...idsUsuariosArtesoes,
+        ].some(
+          (idUsuarioArtesao) => 
+            idUsuarioArtesao !== usuario.id_usuario,
         );
+
+        if (produtos) {
+          throw new ForbiddenException(
+            'Você não pode registrar uma venda de produtos que não são seus.',
+          );
+        }
       }
 
       // 6. Localiza o perfil de artesão responsável pela venda.
-      const artesao =
-        origem === 'PRESENCIAL'
-          ? artesaoAutenticado
-          : await artesoesRepository.findOne({
+      let artesao: Artesao | null;
+
+      if (idsUsuariosArtesoes.size === 1) {
+        const idUsuarioArtesao = [...idsUsuariosArtesoes][0];
+      }
+        artesao = await artesoesRepository.findOne({
               where: {
                 usuario: {
                   id_usuario: idUsuarioArtesao,
@@ -707,7 +771,7 @@ export class VendasService {
       const venda = vendasRepository.create({
         cliente,
         idCliente: cliente?.idCliente ?? null,
-        artesao,
+        artesao: artesao ?? null,
         idArtesao: artesao.id_artesao,
         valorTotal: (totalCentavos / 100).toFixed(2),
         status: 'CONCLUIDA',
@@ -771,7 +835,7 @@ export class VendasService {
           id_venda: vendaSalva.idVenda,
           origem,
           idCliente: cliente?.idCliente ?? null,
-          id_artesao: artesao.id_artesao,
+          id_artesao: artesao?.id_artesao ?? null,
           data_venda: vendaSalva.dataVenda,
           valor_total: (totalCentavos / 100).toFixed(2),
           status: vendaSalva.status,
@@ -780,7 +844,7 @@ export class VendasService {
             id_produto: item.idProduto,
             quantidade: item.quantidade,
             preco_unitario: item.precoUnitario,
-            percentual_comissao: item.percentualComissao,
+            percentual_comissao: item.valorComissao,
             valor_comissao: item.valorComissao,
             valor_repasse: item.valorRepasse,
           })),
