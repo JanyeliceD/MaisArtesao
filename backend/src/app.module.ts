@@ -19,6 +19,7 @@ import { MovimentacaoEstoque } from './movimentacao-estoque/movimentacao-estoque
 import { ItemVenda } from './vendas/item-venda.entity';
 import { Venda } from './vendas/venda.entity';
 import { VendasModule } from './vendas/vendas.module';
+import { CacheModule } from '@nestjs/cache-manager';
 
 const entities = [
   Usuario,
@@ -61,6 +62,11 @@ const entities = [
         };
       },
     }),
+    
+    CacheModule.register({
+      isGlobal: true,
+    }),
+
     UsuariosModule,
     AuthModule,
     ProdutosModule,

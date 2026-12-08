@@ -1,3 +1,4 @@
+import { ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Get,
   Body,
   Controller,
@@ -22,6 +23,7 @@ interface RequestAutenticado extends Request {
   user: UsuarioAutenticado;
 }
 
+@ApiTags("Vendas")
 @Controller('vendas')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class VendasController {
@@ -32,6 +34,12 @@ export class VendasController {
   // Compra realizada pela vitrine.
   @Post('vitrine')
   @Roles(TipoUsuario.CLIENTE, TipoUsuario.ARTESAO, TipoUsuario.ADMIN)
+  @ApiOperation({ summary: "Registra uma compra realizada pela vitrine." })
+  @ApiResponse({ status: 201, description: 'Registro criado com sucesso.' })
+  @ApiResponse({ status: 400, description: 'Dados inválidos ou operação não permitida.' })
+  @ApiBearerAuth('access-token')
+  @ApiResponse({ status: 401, description: 'Token ausente ou inválido.' })
+  @ApiResponse({ status: 403, description: 'Acesso não permitido para este perfil.' })
   criarPelaVitrine(
     @Body() dto: CriarVendaVitrineDto,
     @Req() req: RequestAutenticado,
@@ -44,6 +52,12 @@ export class VendasController {
 
   @Get('minhas')
   @UseGuards(JwtAuthGuard) // use o mesmo guard que você já usa na rota de criar venda pela vitrine
+  @ApiOperation({ summary: "Lista as vendas relacionadas ao usuário autenticado." })
+  @ApiResponse({ status: 200, description: 'Operação realizada com sucesso.' })
+  @ApiResponse({ status: 400, description: 'Dados inválidos ou operação não permitida.' })
+  @ApiBearerAuth('access-token')
+  @ApiResponse({ status: 401, description: 'Token ausente ou inválido.' })
+  @ApiResponse({ status: 403, description: 'Acesso não permitido para este perfil.' })
   async listarMinhasVendas(@Req() req: any) {
     const idUsuario = Number(
       req.user?.id_usuario ?? req.user?.idUsuario ?? req.user?.sub ?? req.user?.id,
@@ -54,6 +68,12 @@ export class VendasController {
   // Venda presencial registrada pelo artesão.
   @Post('presencial')
   @Roles(TipoUsuario.ARTESAO)
+  @ApiOperation({ summary: "Registra uma venda presencial do artesão." })
+  @ApiResponse({ status: 201, description: 'Registro criado com sucesso.' })
+  @ApiResponse({ status: 400, description: 'Dados inválidos ou operação não permitida.' })
+  @ApiBearerAuth('access-token')
+  @ApiResponse({ status: 401, description: 'Token ausente ou inválido.' })
+  @ApiResponse({ status: 403, description: 'Acesso não permitido para este perfil.' })
   criarPresencial(
     @Body() dto: CriarVendaPresencialDto,
     @Req() req: RequestAutenticado,
@@ -66,12 +86,26 @@ export class VendasController {
 
   @Get('artesao')
   @Roles(TipoUsuario.ARTESAO)
+  @ApiOperation({ summary: "Lista as vendas que contêm produtos do artesão autenticado." })
+  @ApiResponse({ status: 200, description: 'Operação realizada com sucesso.' })
+  @ApiResponse({ status: 400, description: 'Dados inválidos ou operação não permitida.' })
+  @ApiBearerAuth('access-token')
+  @ApiResponse({ status: 401, description: 'Token ausente ou inválido.' })
+  @ApiResponse({ status: 403, description: 'Acesso não permitido para este perfil.' })
   listarVendasDoArtesao(@Req() req: RequestAutenticado) {
     return this.vendasService.listarVendasDoArtesao(req.user.id_usuario);
   }
 
   @Get('relatorio-admin')
   @Roles(TipoUsuario.ADMIN)
+  @ApiOperation({ summary: "Gera o relatório administrativo de vendas no período informado." })
+  @ApiResponse({ status: 200, description: 'Operação realizada com sucesso.' })
+  @ApiResponse({ status: 400, description: 'Dados inválidos ou operação não permitida.' })
+  @ApiBearerAuth('access-token')
+  @ApiResponse({ status: 401, description: 'Token ausente ou inválido.' })
+  @ApiResponse({ status: 403, description: 'Acesso não permitido para este perfil.' })
+  @ApiQuery({ name: 'dataInicio', required: false, description: 'Data inicial do período (YYYY-MM-DD).', example: '2026-01-01' })
+  @ApiQuery({ name: 'dataFim', required: false, description: 'Data final do período (YYYY-MM-DD).', example: '2026-12-31' })
   gerarRelatorioAdmin(
     @Query('dataInicio') dataInicio?: string,
     @Query('dataFim') dataFim?: string,

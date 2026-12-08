@@ -19,8 +19,8 @@ export class Venda {
   @Column({ name: 'id_cliente', type: 'int', nullable: true })
   idCliente: number | null;
 
-  @Column({ name: 'id_artesao', type: 'int' })
-  idArtesao: number;
+  @Column({ name: 'id_artesao', type: 'int', nullable: true })
+  idArtesao: number | null;
 
   @Column({
     name: 'data_venda',
@@ -40,9 +40,9 @@ export class Venda {
   @JoinColumn({ name: 'id_cliente' })
   cliente: Cliente | null;
 
-  @ManyToOne(() => Artesao, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => Artesao, { onDelete: 'RESTRICT', nullable: true })
   @JoinColumn({ name: 'id_artesao' })
-  artesao: Artesao;
+  artesao: Artesao | null;
 
   @OneToMany(() => ItemVenda, (itemVenda) => itemVenda.venda, { cascade: true })
   itens: ItemVenda[];
