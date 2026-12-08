@@ -1,3 +1,4 @@
+import { ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import {
   Body,
   Controller,
@@ -27,6 +28,7 @@ interface RequestAutenticado extends Request {
   };
 }
 
+@ApiTags("Produtos")
 @Controller('produtos')
 export class ProdutosController {
   constructor(
@@ -34,6 +36,9 @@ export class ProdutosController {
   ) {}
 
   @Get()
+  @ApiOperation({ summary: "Lista os registros disponíveis conforme as permissões da rota." })
+  @ApiResponse({ status: 200, description: 'Operação realizada com sucesso.' })
+  @ApiResponse({ status: 400, description: 'Dados inválidos ou operação não permitida.' })
   listar() {
     return this.service.listar();
   }
@@ -41,11 +46,21 @@ export class ProdutosController {
   @Get('me')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ARTESAO')
+  @ApiOperation({ summary: "Lista os produtos vinculados ao artesão autenticado." })
+  @ApiResponse({ status: 200, description: 'Operação realizada com sucesso.' })
+  @ApiResponse({ status: 400, description: 'Dados inválidos ou operação não permitida.' })
+  @ApiBearerAuth('access-token')
+  @ApiResponse({ status: 401, description: 'Token ausente ou inválido.' })
+  @ApiResponse({ status: 403, description: 'Acesso não permitido para este perfil.' })
   listarMeusProdutos(@Req() req: RequestAutenticado) {
     return this.service.listarPorArtesao(req.user.id_usuario);
   }
 
   @Get(':id')
+  @ApiOperation({ summary: "Busca um registro pelo identificador." })
+  @ApiResponse({ status: 200, description: 'Operação realizada com sucesso.' })
+  @ApiResponse({ status: 400, description: 'Dados inválidos ou operação não permitida.' })
+  @ApiParam({ name: 'id', description: 'Identificador do registro.', example: 1 })
   buscarPorId(
     @Param('id', ParseIntPipe) id: number,
   ) {
@@ -55,6 +70,12 @@ export class ProdutosController {
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ARTESAO', 'ADMIN')
+  @ApiOperation({ summary: "Cadastra um novo registro." })
+  @ApiResponse({ status: 201, description: 'Registro criado com sucesso.' })
+  @ApiResponse({ status: 400, description: 'Dados inválidos ou operação não permitida.' })
+  @ApiBearerAuth('access-token')
+  @ApiResponse({ status: 401, description: 'Token ausente ou inválido.' })
+  @ApiResponse({ status: 403, description: 'Acesso não permitido para este perfil.' })
   criar(
     @Body() dto: CriarProdutoDto,
     @Req() req: RequestAutenticado,
@@ -69,6 +90,13 @@ export class ProdutosController {
   @Patch(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ARTESAO', 'ADMIN')
+  @ApiOperation({ summary: "Atualiza os dados do registro informado." })
+  @ApiResponse({ status: 200, description: 'Operação realizada com sucesso.' })
+  @ApiResponse({ status: 400, description: 'Dados inválidos ou operação não permitida.' })
+  @ApiBearerAuth('access-token')
+  @ApiResponse({ status: 401, description: 'Token ausente ou inválido.' })
+  @ApiResponse({ status: 403, description: 'Acesso não permitido para este perfil.' })
+  @ApiParam({ name: 'id', description: 'Identificador do registro.', example: 1 })
   atualizar(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: AtualizarProdutoComEstoqueDto,
@@ -80,6 +108,13 @@ export class ProdutosController {
   @Patch(':id/desativar')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ARTESAO', 'ADMIN')
+  @ApiOperation({ summary: "Desativa o registro informado." })
+  @ApiResponse({ status: 200, description: 'Operação realizada com sucesso.' })
+  @ApiResponse({ status: 400, description: 'Dados inválidos ou operação não permitida.' })
+  @ApiBearerAuth('access-token')
+  @ApiResponse({ status: 401, description: 'Token ausente ou inválido.' })
+  @ApiResponse({ status: 403, description: 'Acesso não permitido para este perfil.' })
+  @ApiParam({ name: 'id', description: 'Identificador do registro.', example: 1 })
   desativar(
     @Param('id', ParseIntPipe) id: number,
   ) {

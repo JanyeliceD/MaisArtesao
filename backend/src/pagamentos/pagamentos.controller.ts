@@ -1,3 +1,4 @@
+import { ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import {
   Controller,
   Get,
@@ -19,6 +20,7 @@ interface RequestAutenticado extends Request {
   user: UsuarioAutenticado;
 }
 
+@ApiTags("Pagamentos")
 @Controller('pagamentos')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class PagamentosController {
@@ -33,6 +35,12 @@ export class PagamentosController {
     TipoUsuario.ARTESAO,
     TipoUsuario.CLIENTE,
   )
+  @ApiOperation({ summary: "Lista os pagamentos acessíveis ao usuário autenticado." })
+  @ApiResponse({ status: 200, description: 'Operação realizada com sucesso.' })
+  @ApiResponse({ status: 400, description: 'Dados inválidos ou operação não permitida.' })
+  @ApiBearerAuth('access-token')
+  @ApiResponse({ status: 401, description: 'Token ausente ou inválido.' })
+  @ApiResponse({ status: 403, description: 'Acesso não permitido para este perfil.' })
   listarMeus(@Req() req: RequestAutenticado) {
     return this.pagamentosService.listarMeus(req.user);
   }
@@ -44,6 +52,13 @@ export class PagamentosController {
     TipoUsuario.ARTESAO,
     TipoUsuario.CLIENTE,
   )
+  @ApiOperation({ summary: "Lista os pagamentos de uma venda, respeitando as permissões." })
+  @ApiResponse({ status: 200, description: 'Operação realizada com sucesso.' })
+  @ApiResponse({ status: 400, description: 'Dados inválidos ou operação não permitida.' })
+  @ApiBearerAuth('access-token')
+  @ApiResponse({ status: 401, description: 'Token ausente ou inválido.' })
+  @ApiResponse({ status: 403, description: 'Acesso não permitido para este perfil.' })
+  @ApiParam({ name: 'idVenda', description: 'Identificador do registro.', example: 1 })
   listarPorVenda(
     @Param('idVenda', ParseIntPipe) idVenda: number,
     @Req() req: RequestAutenticado,
