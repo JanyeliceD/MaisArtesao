@@ -16,9 +16,6 @@ export default class MainSeeder {
 
     const senhaHash = await bcrypt.hash('123456', 10);
 
-    // ==========================================
-    // 1. CRIAR/ATUALIZAR USUÁRIOS
-    // ==========================================
     const adminUser = await this.findOrCreateUser(usuarioRepository, {
       nome: 'Administrador Geral',
       email: 'admin@artesao.com',
@@ -103,9 +100,7 @@ export default class MainSeeder {
       }),
     ];
 
-    // ==========================================
-    // 2. CRIAR CATEGORIAS
-    // ==========================================
+    // CRIAR CATEGORIAS
     const categoriasData = [
       { nome: 'Bordados e Rendas', descricao: 'Peças feitas em tecido, ponto cruz e rendas tradicionais.' },
       { nome: 'Cerâmica e Barro', descricao: 'Utensílios e peças decorativas moldadas em argila.' },
@@ -123,9 +118,7 @@ export default class MainSeeder {
       categoriasMap.set(cat.nome, categoria);
     }
 
-    // ==========================================
-    // 3. CRIAR PERFIS DE ARTESÃO
-    // ==========================================
+    // CRIAR PERFIS DE ARTESÃO
     const especialidades = [
       'Bordados em ponto cruz e rendas',
       'Cerâmica utilitária e decorativa',
@@ -148,9 +141,7 @@ export default class MainSeeder {
       artesaos.push(artesao);
     }
 
-    // ==========================================
-    // 4. CRIAR PERFIS DE CLIENTE
-    // ==========================================
+    // CRIAR PERFIS DE CLIENTE
     const enderecos = [
       'Rua Principal, 100 - Centro, Currais Novos/RN',
       'Av. Coronel José Bezerra, 204 - Centro, Currais Novos/RN',
@@ -182,9 +173,7 @@ export default class MainSeeder {
       clientes.push(cliente);
     }
 
-    // ==========================================
-    // 5. CRIAR PRODUTOS
-    // ==========================================
+    // CRIAR PRODUTOS
     const produtosData = [
       {
         nome: 'Toalha de Mesa Bordada',
@@ -242,9 +231,7 @@ export default class MainSeeder {
       produtos.push(produto);
     }
 
-    // ==========================================
-    // 6. MOVIMENTAÇÃO DE ESTOQUE
-    // ==========================================
+    //MOVIMENTAÇÃO DE ESTOQUE
     const totalMov = await movEstoqueRepository.count();
     if (totalMov === 0) {
       const movimentacoes = produtos.map((prod) => ({
@@ -256,9 +243,7 @@ export default class MainSeeder {
       await movEstoqueRepository.save(movimentacoes);
     }
 
-    // ==========================================
-    // 7. VENDAS, ITENS DE VENDA E PAGAMENTOS
-    // ==========================================
+    // VENDAS, ITENS DE VENDA E PAGAMENTOS
     const totalVendas = await vendaRepository.count();
     if (totalVendas === 0) {
       const vendasSimuladas = [
@@ -319,12 +304,12 @@ export default class MainSeeder {
             valorRepasse: item.repasse,
           });
 
-          // Atualiza o saldo do produto após a venda.
+          // Atualiza o saldo do produto após a venda
           item.produto.quantidade_estoque -= item.quantidade;
 
           await produtoRepository.save(item.produto);
 
-          // Registra a saída no histórico.
+          // Registra a saída no histórico
           await movEstoqueRepository.save({
             produto: item.produto,
             tipoMovimentacao: 'SAIDA',
@@ -348,8 +333,7 @@ export default class MainSeeder {
     let user = await repo.findOneBy({ email: userData.email });
 
     if (user) {
-      // Atualiza somente credenciais e tipo dos usuários de demonstração.
-      // Os demais dados do usuário existente são preservados.
+      // Atualiza somente credenciais e tipo dos usuários de demonstração
       user.senha_hash = userData.senha_hash;
       user.tipo_usuario = userData.tipo_usuario;
       await repo.save(user);

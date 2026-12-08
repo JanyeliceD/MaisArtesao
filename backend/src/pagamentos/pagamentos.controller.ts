@@ -28,7 +28,6 @@ export class PagamentosController {
     private readonly pagamentosService: PagamentosService,
   ) {}
 
-  /* Lista os pagamentos relacionados ao usuário autenticado.*/
   @Get('meus')
   @Roles(
     TipoUsuario.ADMIN,
@@ -45,7 +44,6 @@ export class PagamentosController {
     return this.pagamentosService.listarMeus(req.user);
   }
 
-  /* Lista os pagamentos de uma venda específica.*/
   @Get('venda/:idVenda')
   @Roles(
     TipoUsuario.ADMIN,

@@ -36,7 +36,6 @@ type ItemSolicitado = {
 
 @Injectable()
 export class VendasService {
-  // Percentual inicial de comissão: 15%.
   private readonly percentualComissao = 15;
 
   constructor(
@@ -47,7 +46,6 @@ export class VendasService {
     private readonly dataSource: DataSource,
   ) {}
 
-  // Compra realizada por um cliente pela vitrine.
   async criarPelaVitrine(
     dto: CriarVendaVitrineDto,
     usuario: UsuarioAutenticado,
@@ -61,7 +59,6 @@ export class VendasService {
     );
   }
 
-  // Venda registrada presencialmente pelo artesão.
   async criarPresencial(
     dto: CriarVendaPresencialDto,
     usuario: UsuarioAutenticado,
@@ -118,7 +115,7 @@ export class VendasService {
     dataInicio?: string,
     dataFim?: string,
   ) {
-    // 1. Validação dos filtros de período.
+    // validação dos filtros de período
     const validarData = (data?: string): boolean => {
       if (!data) return true;
 
@@ -148,7 +145,7 @@ export class VendasService {
       );
     }
 
-    // O limite final é exclusivo: início do dia seguinte.
+    // O limite final é exclusivo, início do dia seguinte
     const obterDiaSeguinte = (data: string): string => {
       const [ano, mes, dia] = data.split('-').map(Number);
       const proximoDia = new Date(
@@ -162,9 +159,7 @@ export class VendasService {
       ].join('-');
     };
 
-    // 2. Consulta das vendas.
-    // Somente vendas concluídas entram no resumo financeiro.
-
+    // consulta das vendas
     const vendasQuery = this.vendasRepository
       .createQueryBuilder('venda')
       .leftJoinAndSelect('venda.cliente', 'cliente')
@@ -200,8 +195,6 @@ export class VendasService {
 
     const vendas = await vendasQuery.getMany();
 
-    // 3. Consulta das movimentações de estoque.
-
     const movRepository =
       this.dataSource.getRepository(MovimentacaoEstoque);
 
@@ -230,9 +223,6 @@ export class VendasService {
     }
 
     const movimentacoes = await movQuery.getMany();
-
-    // 4. Consolidação financeira.
-    // Utiliza centavos para evitar erros de arredondamento.
 
     let faturamentoCentavos = 0;
     let comissaoCentavos = 0;
@@ -289,20 +279,16 @@ export class VendasService {
           Number(item.valorRepasse ?? 0) * 100,
         );
 
-        // O financeiro geral é calculado independentemente
-        // de o perfil do artesão estar disponível.
         faturamentoCentavos += valorItemCentavos;
         comissaoCentavos += comissaoItemCentavos;
         repasseCentavos += repasseItemCentavos;
 
-        // Identifica o usuário proprietário do produto.
         const usuarioArtesao = item.produto?.artesao;
 
         if (!usuarioArtesao) {
           continue;
         }
 
-        // Localiza o cadastro complementar do artesão.
         const artesao = artesoesPorUsuario.get(
           usuarioArtesao.id_usuario,
         );
@@ -331,8 +317,7 @@ export class VendasService {
           resumoPorArtesaoMap.set(idArtesao, resumo);
         }
 
-        // Uma venda é contabilizada uma única vez
-        // para cada artesão, mesmo que tenha vários itens.
+        // Uma venda é contabilizada uma única vez para cada artesão, mesmo que tenha vários itens
         resumo.vendasIds.add(venda.idVenda);
 
         resumo.qtdPecasVendidas += quantidade;
@@ -341,8 +326,6 @@ export class VendasService {
         resumo.repasseCentavos += repasseItemCentavos;
       }
     }
-
-    // 5. Finaliza o consolidado por artesão.
 
     const resumoPorArtesao = Array.from(
       resumoPorArtesaoMap.values(),
@@ -360,8 +343,6 @@ export class VendasService {
       .sort((a, b) =>
         a.nomeArtesao.localeCompare(b.nomeArtesao),
       );
-
-    // 6. Consolidação das movimentações de estoque.
 
     const entradas = movimentacoes.filter(
       (mov) =>
@@ -382,8 +363,6 @@ export class VendasService {
       (total, mov) => total + Number(mov.quantidade),
       0,
     );
-
-    // 7. Monta o histórico detalhado de vendas.
 
     const vendasDetalhadas = vendas.map((venda) => {
       const artesoesDaVenda = new Map<
@@ -413,13 +392,12 @@ export class VendasService {
         nomeCliente:
           venda.cliente?.usuario?.nome ?? 'Cliente não identificado',
 
-        // Compatibilidade com o campo antigo.
         idArtesao:
           listaArtesoes.length === 1
             ? listaArtesoes[0].idUsuario
             : null,
 
-        // Exibe todos os artesãos envolvidos na venda.
+        // exibe todos os artesãos envolvidos na venda
         nomeArtesao:
           listaArtesoes.length > 0
             ? listaArtesoes.map((artesao) => artesao.nome).join(', ')
@@ -452,8 +430,6 @@ export class VendasService {
         })),
       };
     });
-
-    // 8. Retorna os dados para o frontend gerar o PDF.
 
     return {
       periodo: {
@@ -504,7 +480,6 @@ export class VendasService {
       );
     }
 
-    // Não permite repetir o mesmo produto na lista.
     const idsProdutos = itensSolicitados.map(
       (item) => item.id_produto,
     );
@@ -526,7 +501,6 @@ export class VendasService {
       const movimentacoesRepository =
         manager.getRepository(MovimentacaoEstoque);
 
-      // 1. Identifica o cliente, quando aplicável.
       let cliente: Cliente | null = null;
 
       if (origem === 'VITRINE') {
@@ -595,8 +569,7 @@ export class VendasService {
        throw new NotFoundException('Cliente não encontrado.');
      }
    }
-      
-      // 2. Na venda presencial, identifica o artesão pelo JWT.
+
       let artesaoAutenticado: Artesao | null = null;
 
       if (origem === 'PRESENCIAL') {
@@ -624,8 +597,6 @@ export class VendasService {
         }
       }
 
-      // 3. Busca e bloqueia os produtos em ordem de ID.
-      // Isso evita alterações simultâneas no mesmo estoque.
       const produtos = new Map<number, Produto>();
 
       const idsOrdenados = [...idsProdutos].sort(
@@ -663,7 +634,6 @@ export class VendasService {
         produtos.set(idProduto, produto);
       }
 
-      // 4. Confirma que todos os produtos pertencem ao mesmo artesão.
       const idsUsuariosArtesoes = new Set(
         [...produtos.values()].map(
           (produto) => produto.artesao.id_usuario,
@@ -672,7 +642,7 @@ export class VendasService {
 
       const idUsuarioArtesao = [...idsUsuariosArtesoes][0];
 
-      // 5. Verifica se o artesão autenticado é proprietário dos produtos.
+      // verifica se o artesão autenticado é proprietário dos produtos
       if (origem === 'PRESENCIAL') {
         const produtos = [
           ...idsUsuariosArtesoes,
@@ -688,7 +658,6 @@ export class VendasService {
         }
       }
 
-      // 6. Localiza o perfil de artesão responsável pela venda.
       let artesao: Artesao | null;
 
       if (idsUsuariosArtesoes.size === 1) {
@@ -717,7 +686,6 @@ export class VendasService {
         );
       }
 
-      // 7. Valida estoque e calcula os valores.
       let totalCentavos = 0;
 
       const itensCalculados = itensSolicitados.map((item) => {
@@ -738,8 +706,6 @@ export class VendasService {
           );
         }
 
-        // Converte o preço para centavos para evitar erros
-        // comuns de arredondamento em operações com dinheiro.
         const precoCentavos = Math.round(
           Number(produto.preco) * 100,
         );
@@ -767,7 +733,6 @@ export class VendasService {
         };
       });
 
-      // 8. Cria a venda.
       const venda = vendasRepository.create({
         cliente,
         idCliente: cliente?.idCliente ?? null,
@@ -779,7 +744,6 @@ export class VendasService {
 
       const vendaSalva = await vendasRepository.save(venda);
 
-      // 9. Cria os itens e registra as saídas de estoque.
       const itensSalvos: ItemVenda[] = [];
 
       for (const item of itensCalculados) {
@@ -816,7 +780,6 @@ export class VendasService {
         await movimentacoesRepository.save(movimentacao);
       }
 
-      // 10. Registra o pagamento da venda.
       const pagamento = pagamentosRepository.create({
         venda: vendaSalva,
         idVenda: vendaSalva.idVenda,
@@ -828,7 +791,6 @@ export class VendasService {
       const pagamentoSalvo =
         await pagamentosRepository.save(pagamento);
 
-      // 11. Retorna somente os dados necessários.
       return {
         mensagem: 'Venda registrada com sucesso.',
         venda: {
