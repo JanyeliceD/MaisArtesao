@@ -39,6 +39,8 @@ export class ProdutosController {
   @ApiOperation({ summary: "Lista os registros disponíveis conforme as permissões da rota." })
   @ApiResponse({ status: 200, description: 'Operação realizada com sucesso.' })
   @ApiResponse({ status: 400, description: 'Dados inválidos ou operação não permitida.' })
+  @ApiResponse({ status: 401, description: 'Token ausente ou inválido.' })
+  @ApiResponse({ status: 403, description: 'Acesso não permitido para este perfil.' })
   listar() {
     return this.service.listar();
   }
@@ -60,6 +62,8 @@ export class ProdutosController {
   @ApiOperation({ summary: "Busca um registro pelo identificador." })
   @ApiResponse({ status: 200, description: 'Operação realizada com sucesso.' })
   @ApiResponse({ status: 400, description: 'Dados inválidos ou operação não permitida.' })
+  @ApiResponse({ status: 401, description: 'Token ausente ou inválido.' })
+  @ApiResponse({ status: 403, description: 'Acesso não permitido para este perfil.' })
   @ApiParam({ name: 'id', description: 'Identificador do registro.', example: 1 })
   buscarPorId(
     @Param('id', ParseIntPipe) id: number,
@@ -102,7 +106,7 @@ export class ProdutosController {
     @Body() dto: AtualizarProdutoComEstoqueDto,
     @Req() req: RequestAutenticado,
   ) {
-    return this.service.atualizarComEstoque(id, dto, req.user);
+    return this.service.atualizar(id, dto, req.user);
   }
 
   @Patch(':id/desativar')

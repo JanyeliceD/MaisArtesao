@@ -41,7 +41,6 @@ export class ArtesaoService {
   }
 
   async criar(dto: CriarArtesaoDto) {
-    // Cria o usuário com perfil definido pelo backend.
     const usuario = await this.usuariosService.criarArtesao({
       nome: dto.nome,
       email: dto.email,
@@ -51,7 +50,7 @@ export class ArtesaoService {
       endereco: dto.endereco,
     });
 
-    // Recupera a entidade para criar o relacionamento.
+    // recupera a entidade para criar o relacionamento
     const usuarioEntity = await this.usuariosRepository.findOneBy({
       id_usuario: usuario.id_usuario,
     });

@@ -25,9 +25,6 @@ export class MovimentacaoEstoqueService {
     private readonly produtosRepository: Repository<Produto>,
   ) {}
 
-  /**
-   * Registra uma entrada de estoque.
-   */
   async registrarEntrada(
     dto: CriarEntradaEstoqueDto,
     usuario: { id_usuario: number; tipo_usuario: string },
@@ -41,9 +38,6 @@ export class MovimentacaoEstoqueService {
     );
   }
 
-  /**
-   * Registra uma saída de estoque.
-   */
   async registrarSaida(
     dto: CriarSaidaEstoqueDto,
     usuario: { id_usuario: number; tipo_usuario: string },
@@ -57,10 +51,6 @@ export class MovimentacaoEstoqueService {
     );
   }
 
-  /**
-   * Executa a movimentação e atualiza o saldo
-   * dentro de uma única transação.
-   */
   private async registrarMovimentacao(
     idProduto: number,
     quantidade: number,
@@ -79,7 +69,7 @@ export class MovimentacaoEstoqueService {
         const movimentacaoRepository =
         manager.getRepository(MovimentacaoEstoque);
 
-        // Bloqueia somente a linha do produto.
+        // Bloqueia somente a linha do produto
         const produto = await produtoRepository
         .createQueryBuilder('produto')
         .leftJoinAndSelect('produto.artesao', 'artesao')
@@ -97,7 +87,6 @@ export class MovimentacaoEstoqueService {
         );
         }
 
-        // Artesãos só podem movimentar os próprios produtos.
         if (
         usuario.tipo_usuario === 'ARTESAO' &&
         produto.artesao.id_usuario !== usuario.id_usuario
@@ -148,10 +137,6 @@ export class MovimentacaoEstoqueService {
     });
     }
 
-  /**
-   * Lista todas as movimentações.
-   * Uso administrativo.
-   */
   async listarTodas() {
     const movimentacoes = await this.movimentacoesRepository.find({
         relations: {
@@ -182,9 +167,6 @@ export class MovimentacaoEstoqueService {
     }));
     }
 
-  /**
-   * Lista movimentações dos produtos de um artesão.
-   */
   async listarMinhas(idUsuario: number) {
     return this.movimentacoesRepository.find({
       where: {
@@ -203,9 +185,6 @@ export class MovimentacaoEstoqueService {
     });
   }
 
-  /**
-   * Lista o histórico de um produto.
-   */
   async listarPorProduto(
     idProduto: number,
     usuario: { id_usuario: number; tipo_usuario: string },

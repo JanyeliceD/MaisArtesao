@@ -1,4 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { PartialType } from '@nestjs/mapped-types';
+import { Type } from 'class-transformer';
 
 import {
   IsString,
@@ -43,4 +45,11 @@ export class AtualizarProdutoDto {
   @IsString()
   @ApiPropertyOptional({ description: "URL da imagem do produto.", example: "https://exemplo.com/imagem.jpg" })
   imagem_url?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'A quantidade em estoque deve ser um número inteiro.' })
+  @Min(0, { message: 'A quantidade em estoque não pode ser negativa.' })
+  @ApiPropertyOptional({ description: "Nova quantidade em estoque. Campo opcional.", example: 12 })
+  quantidade_estoque?: number;
 }

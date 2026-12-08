@@ -53,6 +53,8 @@ export class UsuariosController {
   @ApiOperation({ summary: "Cadastra um novo registro." })
   @ApiResponse({ status: 201, description: 'Registro criado com sucesso.' })
   @ApiResponse({ status: 400, description: 'Dados inválidos ou operação não permitida.' })
+  @ApiResponse({ status: 401, description: 'Token ausente ou inválido.' })
+  @ApiResponse({ status: 403, description: 'Acesso não permitido para este perfil.' })
   criar(@Body() dto: CriarUsuarioDto) {
     if (dto.tipo_usuario !== TipoUsuario.CLIENTE) {
       throw new ForbiddenException(

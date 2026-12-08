@@ -57,11 +57,11 @@ export class ArtesaoController {
     @UseGuards(JwtAuthGuard, RolesGuard)
     @Roles('ARTESAO')
     @ApiOperation({ summary: "Retorna o perfil do artesão autenticado." })
-  @ApiResponse({ status: 200, description: 'Operação realizada com sucesso.' })
-  @ApiResponse({ status: 400, description: 'Dados inválidos ou operação não permitida.' })
-  @ApiBearerAuth('access-token')
-  @ApiResponse({ status: 401, description: 'Token ausente ou inválido.' })
-  @ApiResponse({ status: 403, description: 'Acesso não permitido para este perfil.' })
+    @ApiResponse({ status: 200, description: 'Operação realizada com sucesso.' })
+    @ApiResponse({ status: 400, description: 'Dados inválidos ou operação não permitida.' })
+    @ApiBearerAuth('access-token')
+    @ApiResponse({ status: 401, description: 'Token ausente ou inválido.' })
+    @ApiResponse({ status: 403, description: 'Acesso não permitido para este perfil.' })
     meuPerfil(@Req() req: RequestAutenticado) {
     return this.artesaoService.buscarPorUsuarioId(
         req.user.id_usuario,
@@ -72,11 +72,11 @@ export class ArtesaoController {
     @UseGuards(JwtAuthGuard, RolesGuard)
     @Roles('ARTESAO')
     @ApiOperation({ summary: "Atualiza o perfil do artesão autenticado." })
-  @ApiResponse({ status: 200, description: 'Operação realizada com sucesso.' })
-  @ApiResponse({ status: 400, description: 'Dados inválidos ou operação não permitida.' })
-  @ApiBearerAuth('access-token')
-  @ApiResponse({ status: 401, description: 'Token ausente ou inválido.' })
-  @ApiResponse({ status: 403, description: 'Acesso não permitido para este perfil.' })
+    @ApiResponse({ status: 200, description: 'Operação realizada com sucesso.' })
+    @ApiResponse({ status: 400, description: 'Dados inválidos ou operação não permitida.' })
+    @ApiBearerAuth('access-token')
+    @ApiResponse({ status: 401, description: 'Token ausente ou inválido.' })
+    @ApiResponse({ status: 403, description: 'Acesso não permitido para este perfil.' })
     atualizarMeuPerfil(
     @Req() req: RequestAutenticado,
     @Body() dto: AtualizarArtesaoDto,

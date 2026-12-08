@@ -33,7 +33,6 @@ export class Pagamento {
   @Column({ type: 'varchar', length: 20, default: 'APROVADO' })
   status: StatusPagamento;
 
-  // Relacionamento com Venda
   @ManyToOne(() => Venda, (venda) => venda.pagamentos, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'id_venda' })
   venda: Venda;

@@ -21,9 +21,6 @@ export class PagamentosService {
     private readonly vendasRepository: Repository<Venda>,
   ) {}
 
-  /*
- * Lista os pagamentos relacionados ao usuário autenticado.
- */
   async listarMeus(usuario: UsuarioAutenticado) {
     const query = this.pagamentosRepository
       .createQueryBuilder('pagamento')
@@ -56,9 +53,6 @@ export class PagamentosService {
       .getMany();
   }
 
-  /*
- * Lista os pagamentos de uma venda específica.
- */
 async listarPorVenda(
   idVenda: number,
   usuario: UsuarioAutenticado,
@@ -81,7 +75,7 @@ async listarPorVenda(
     throw new NotFoundException('Venda não encontrada.');
   }
 
-  // Verifica se o usuário pode acessar a venda.
+  // verifica se o usuário pode acessar a venda
   if (usuario.tipo_usuario === TipoUsuario.CLIENTE) {
     if (
       venda.cliente?.usuario?.id_usuario !== usuario.id_usuario

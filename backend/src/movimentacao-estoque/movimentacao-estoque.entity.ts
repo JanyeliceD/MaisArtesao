@@ -32,7 +32,6 @@ export class MovimentacaoEstoque {
   @Column({ type: 'varchar', length: 255, nullable: true })
   motivo: string;
 
-  // Relacionamento com Produto
   @ManyToOne(() => Produto, (produto) => produto.movimentacoesEstoque, {
     onDelete: 'RESTRICT',
   })

@@ -31,7 +31,7 @@ export class ProdutosService {
     private readonly categoriasRepository: Repository<Categoria>,
   ) {}
 
-  /* Remove dados sensíveis do artesão antes de retornar um produto pela API. */
+  //remove dados sensíveis do artesão antes de retornar um produto pela api
   private removerDadosSensiveis(produto: Produto) {
     if (!produto.artesao) {
       return produto;
@@ -91,7 +91,6 @@ export class ProdutosService {
 
         const novoProduto = await produtosRepository.save(produto);
 
-        // Registra o estoque inicial, caso a quantidade seja maior que zero.
         if (novoProduto.quantidade_estoque > 0) {
           const movimentacao = movimentacoesRepository.create({
             idProduto: novoProduto.id_produto,
@@ -169,80 +168,9 @@ export class ProdutosService {
     return this.removerDadosSensiveis(produto);
   }
 
-  async atualizar(id: number, dto: AtualizarProdutoDto) {
-    const produto = await this.produtosRepository.findOne({
-      where: {
-        id_produto: id,
-      },
-      relations: {
-        artesao: true,
-        categoria: true,
-      },
-    });
-
-    if (!produto) {
-      throw new NotFoundException('Produto não encontrado');
-    }
-
-    if (dto.id_artesao !== undefined) {
-      const artesao = await this.usuariosRepository.findOne({
-        where: {
-          id_usuario: dto.id_artesao,
-        },
-      });
-
-      if (!artesao) {
-        throw new NotFoundException('Artesão não encontrado');
-      }
-
-      if (artesao.tipo_usuario !== 'ARTESAO' || !artesao.ativo) {
-        throw new BadRequestException(
-          'O usuário informado não é um artesão ativo',
-        );
-      }
-
-      produto.artesao = artesao;
-    }
-
-    if (dto.id_categoria !== undefined) {
-      const categoria = await this.categoriasRepository.findOne({
-        where: {
-          id_categoria: dto.id_categoria,
-        },
-      });
-
-      if (!categoria) {
-        throw new NotFoundException('Categoria não encontrada');
-      }
-
-      produto.categoria = categoria;
-    }
-
-    if (dto.nome !== undefined) {
-      produto.nome = dto.nome;
-    }
-
-    if (dto.descricao !== undefined) {
-      produto.descricao = dto.descricao;
-    }
-
-    if (dto.preco !== undefined) {
-      produto.preco = String(dto.preco);
-    }
-
-    if (dto.imagem_url !== undefined) {
-      produto.imagem_url = dto.imagem_url;
-    }
-
-    const produtoAtualizado =
-      await this.produtosRepository.save(produto);
-
-    return this.removerDadosSensiveis(produtoAtualizado);
-  }
-
-  async atualizarComEstoque(
+  async atualizar(
     id: number,
-    dto: AtualizarProdutoComEstoqueDto,
+    dto: AtualizarProdutoDto,
     usuario: {
       id_usuario: number;
       tipo_usuario: string;
@@ -254,8 +182,7 @@ export class ProdutosService {
       const movimentacoesRepository =
         manager.getRepository(MovimentacaoEstoque);
 
-      // 1. Busca e bloqueia o produto para evitar
-      // alterações simultâneas no mesmo registro.
+      // busca e bloqueia o produto para evitar alterações simultâneas no mesmo registro
       const produto = await produtosRepository
         .createQueryBuilder('produto')
         .leftJoinAndSelect('produto.artesao', 'artesao')
@@ -267,7 +194,7 @@ export class ProdutosService {
         throw new NotFoundException('Produto não encontrado.');
       }
 
-      // 2. Verifica a propriedade do produto.
+      // verifica a propriedade do produto
       if (
         usuario.tipo_usuario === 'ARTESAO' &&
         produto.artesao.id_usuario !== usuario.id_usuario
@@ -277,7 +204,6 @@ export class ProdutosService {
         );
       }
 
-      // 3. Valida a quantidade informada.
       if (
         dto.quantidade_estoque !== undefined &&
         (!Number.isInteger(dto.quantidade_estoque) ||
@@ -288,7 +214,6 @@ export class ProdutosService {
         );
       }
 
-      // 4. Guarda o estoque anterior.
       const estoqueAnterior = produto.quantidade_estoque;
 
       const estoqueNovo =
@@ -296,7 +221,6 @@ export class ProdutosService {
 
       const diferenca = estoqueNovo - estoqueAnterior;
 
-      // 5. Atualiza somente os dados cadastrais.
       if (dto.nome !== undefined) {
         produto.nome = dto.nome;
       }
@@ -327,12 +251,11 @@ export class ProdutosService {
         produto.imagem_url = dto.imagem_url;
       }
 
-      // 6. Atualiza o estoque.
+      // atualiza o estoque
       produto.quantidade_estoque = estoqueNovo;
 
       const produtoSalvo = await produtosRepository.save(produto);
 
-      // 7. Registra a movimentação, somente se houve alteração.
       if (diferenca !== 0) {
         const movimentacao = movimentacoesRepository.create({
           produto: produtoSalvo,
@@ -354,7 +277,6 @@ export class ProdutosService {
         await movimentacoesRepository.save(movimentacao);
       }
 
-      // 8. Retorna os dados atualizados.
       return {
         mensagem: 'Produto atualizado com sucesso.',
         produto: produtoSalvo,

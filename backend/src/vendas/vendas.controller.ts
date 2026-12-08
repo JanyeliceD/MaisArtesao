@@ -31,7 +31,6 @@ export class VendasController {
     private readonly vendasService: VendasService,
   ) {}
 
-  // Compra realizada pela vitrine.
   @Post('vitrine')
   @Roles(TipoUsuario.CLIENTE, TipoUsuario.ARTESAO, TipoUsuario.ADMIN)
   @ApiOperation({ summary: "Registra uma compra realizada pela vitrine." })
@@ -51,7 +50,7 @@ export class VendasController {
   }
 
   @Get('minhas')
-  @UseGuards(JwtAuthGuard) // use o mesmo guard que você já usa na rota de criar venda pela vitrine
+  @UseGuards(JwtAuthGuard) 
   @ApiOperation({ summary: "Lista as vendas relacionadas ao usuário autenticado." })
   @ApiResponse({ status: 200, description: 'Operação realizada com sucesso.' })
   @ApiResponse({ status: 400, description: 'Dados inválidos ou operação não permitida.' })
@@ -65,7 +64,6 @@ export class VendasController {
     return this.vendasService.listarMinhasVendas(idUsuario);
   }
 
-  // Venda presencial registrada pelo artesão.
   @Post('presencial')
   @Roles(TipoUsuario.ARTESAO)
   @ApiOperation({ summary: "Registra uma venda presencial do artesão." })

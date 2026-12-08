@@ -90,7 +90,7 @@ export class UsuariosService {
     const usuarioSalvo = await this.repository.save(usuario);
 
     if (usuarioSalvo.tipo_usuario === TipoUsuario.CLIENTE && usuarioSalvo.cpf) {
-  const clienteExistente = await this.clienteRepository.findOne({
+    const clienteExistente = await this.clienteRepository.findOne({
     where: [
       { idUsuario: usuarioSalvo.id_usuario },
       { cpf: usuarioSalvo.cpf },
