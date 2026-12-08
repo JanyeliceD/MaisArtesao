@@ -1,8 +1,4 @@
-Aqui está o código completo e integrado do componente `ClienteVitrine.vue`.
 
-Ele já foi totalmente adaptado para conversar com o backend NestJS que você enviou: faz a listagem real dos produtos, gerencia o carrinho na gaveta lateral (drawer), valida o estoque em tempo real, permite filtrar por categorias, envia o payload no formato exato que a rota `/vendas/vitrine` espera (`forma_pagamento`, `itens` com `id_produto` e `quantidade`), e busca na aba **Meus Pedidos** o histórico de compras registrado no banco de dados.
-
-```vue
 <template>
   <div>
     <Navbar />
@@ -41,11 +37,8 @@ Ele já foi totalmente adaptado para conversar com o backend NestJS que você en
         </v-tab>
       </v-tabs>
 
-      <!-- Conteúdo das Abas -->
       <v-window v-model="abaAtiva">
-        <!-- ABA 1: VITRINE -->
         <v-window-item value="vitrine">
-          <!-- Filtro de Categoria -->
           <v-row class="mb-6">
             <v-col cols="12" sm="6" md="4">
               <v-select
@@ -90,8 +83,7 @@ Ele já foi totalmente adaptado para conversar com o backend NestJS que você en
             }}
           </v-alert>
 
-          <!-- Lista de Produtos -->
-          <v-row v-else>
+           <v-row v-else>
             <v-col
               v-for="produto in produtosFiltrados"
               :key="produto.id"
@@ -115,8 +107,7 @@ Ele já foi totalmente adaptado para conversar com o backend NestJS que você en
           </v-row>
         </v-window-item>
 
-        <!-- ABA 2: MEUS PEDIDOS (Histórico do Banco de Dados) -->
-        <v-window-item value="pedidos">
+          <v-window-item value="pedidos">
           <v-progress-linear
             v-if="carregandoPedidos"
             indeterminate
@@ -244,7 +235,6 @@ Ele já foi totalmente adaptado para conversar com o backend NestJS que você en
       </div>
     </v-navigation-drawer>
 
-    <!-- NOTIFICAÇÃO SNACKBAR -->
     <v-snackbar v-model="avisoAberto" color="success" timeout="2500">
       {{ aviso }}
     </v-snackbar>
@@ -367,8 +357,6 @@ const carregarMeusPedidos = async () => {
         v.cliente?.id_usuario ??
         v.cliente?.usuario?.id_usuario
 
-      // Se a venda trouxer o vínculo com usuário, compara com o usuário logado;
-      // se o backend já tiver filtrado só para o usuário atual, mantém a venda.
       if (idUsuarioVenda !== undefined && idUsuarioVenda !== null && idUsuarioLogado) {
         return Number(idUsuarioVenda) === idUsuarioLogado
       }
@@ -447,7 +435,6 @@ const finalizarPedido = async () => {
   } catch (error: any) {
     console.error('Erro detalhado ao registrar venda:', error)
     
-    // Pega a mensagem exata que veio do NestJS (ex: estoque insuficiente, token inválido, etc.)
     const mensagemErro = error.response?.data?.message || error.message || 'Erro desconhecido'
     alert(`Não foi possível registrar o pedido: ${mensagemErro}`)
   } finally {

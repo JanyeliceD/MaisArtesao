@@ -18,8 +18,7 @@
         </v-btn>
       </div>
 
-      <!-- Abas limpas separando Estoque e Caixa/Vendas -->
-      <v-tabs v-model="abaAtiva" color="primary" class="mb-6">
+       <v-tabs v-model="abaAtiva" color="primary" class="mb-6">
         <v-tab value="estoque" prepend-icon="mdi-package-variant">
           Meu Estoque
         </v-tab>
@@ -35,7 +34,6 @@
         </v-tab>
       </v-tabs>
 
-      <!-- Conteúdo das Abas -->
       <v-window v-model="abaAtiva">
         <!-- ABA 1: MEU ESTOQUE -->
         <v-window-item value="estoque">
@@ -84,7 +82,6 @@
           </v-card>
         </v-window-item>
 
-        <!-- ABA 2: CAIXA E VENDAS -->
         <v-window-item value="vendas">
           <v-row class="mb-4">
             <v-col cols="12" sm="6">
@@ -100,6 +97,45 @@
               </v-card>
             </v-col>
           </v-row>
+
+          <v-card v-if="pecasMaisVendidas.length > 0" variant="outlined" rounded="xl" class="pa-4 mb-4">
+            <div class="d-flex align-center justify-space-between mb-2">
+              <h2 class="text-subtitle-1 font-weight-bold">
+                Minhas Peças Mais Vendidas
+              </h2>
+              <v-chip size="x-small" color="primary" variant="tonal">
+                Top {{ pecasMaisVendidas.length }}
+              </v-chip>
+            </div>
+
+            <v-table density="compact">
+              <thead>
+                <tr>
+                  <th style="width: 70px">#</th>
+                  <th>Peça</th>
+                  <th class="text-right">Qtd. Vendida</th>
+                  <th class="text-right">Total Arrecadado</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(item, index) in pecasMaisVendidas" :key="item.produtoId">
+                  <td>
+                    <v-chip
+                      :color="index === 0 ? 'amber-darken-2' : index === 1 ? 'grey' : index === 2 ? 'brown' : 'default'"
+                      size="x-small"
+                      variant="tonal"
+                    >
+                      {{ index + 1 }}º
+                    </v-chip>
+                  </td>
+                  <td class="font-weight-medium">{{ item.nome }}</td>
+                  <td class="text-right font-weight-bold">{{ item.quantidade }} un.</td>
+                  <td class="text-right text-success">{{ moeda(item.totalArrecadado) }}</td>
+                </tr>
+              </tbody>
+            </v-table>
+          </v-card>
+
 
           <v-card variant="outlined" rounded="xl">
             <v-data-table
@@ -137,7 +173,6 @@
         </v-window-item>
       </v-window>
 
-      <!-- MODAL: CADASTRO/EDIÇÃO DE PEÇA -->
       <ProductFormDialog
         v-model="dialogPeca"
         :initial-data="produtoSelecionado"
@@ -145,7 +180,6 @@
         @save="salvarProduto"
       />
 
-      <!-- MODAL: REGISTRAR VENDA PRESENCIAL -->
       <v-dialog v-model="dialogVenda" max-width="500">
         <v-card rounded="lg">
           <v-card-title class="pa-4 text-h6 font-weight-bold">Registrar venda presencial</v-card-title>
@@ -206,7 +240,6 @@
         </v-card>
       </v-dialog>
 
-      <!-- MODAL: DETALHES DA VENDA -->
       <v-dialog v-model="dialogDetalhe" max-width="450">
         <v-card v-if="vendaSelecionada" rounded="lg">
           <v-card-title class="pa-4 text-h6 font-weight-bold">Detalhes da venda #{{ vendaSelecionada.id }}</v-card-title>
@@ -232,7 +265,6 @@
         </v-card>
       </v-dialog>
 
-      <!-- SNACKBAR -->
       <v-snackbar v-model="avisoAberto" color="success" timeout="2500">{{ aviso }}</v-snackbar>
     </v-container>
   </div>
@@ -300,6 +332,31 @@ const headersVendas = [
 ]
 
 const faturamento = computed(() => vendas.value.reduce((s, v) => s + v.total, 0))
+const pecasMaisVendidas = computed(() => {
+  const mapa = new Map<number, { produtoId: number; nome: string; quantidade: number; totalArrecadado: number }>()
+
+  for (const venda of vendas.value) {
+    for (const item of venda.itens) {
+      if (!item.produtoId) continue
+      const atual = mapa.get(item.produtoId)
+      if (atual) {
+        atual.quantidade += item.quantidade
+        atual.totalArrecadado += item.quantidade * item.precoUnitario
+      } else {
+        mapa.set(item.produtoId, {
+          produtoId: item.produtoId,
+          nome: item.nome,
+          quantidade: item.quantidade,
+          totalArrecadado: item.quantidade * item.precoUnitario,
+        })
+      }
+    }
+  }
+
+  return Array.from(mapa.values())
+    .sort((a, b) => b.quantidade - a.quantidade)
+    .slice(0, 5)
+})
 const opcoesProdutos = computed(() =>
   produtos.value.map(p => ({ title: `${p.nome} — ${moeda(p.preco)}`, value: p.id })),
 )
@@ -373,7 +430,6 @@ const salvarProduto = async (dados: ProductFormData) => {
   salvandoPeca.value = true
 
   try {
-    // Validação adicional antes de enviar a requisição.
     if (
       !Number.isInteger(dados.quantidade_estoque) ||
       dados.quantidade_estoque < 0
@@ -393,13 +449,11 @@ const salvarProduto = async (dados: ProductFormData) => {
     }
 
     if (dados.id) {
-      // Atualiza cadastro e estoque na mesma transação do backend.
-      await api.patch(
+       await api.patch(
         `/produtos/${dados.id}`,
         dadosProduto,
       )
     } else {
-      // Cadastra produto e registra o estoque inicial.
       await api.post('/produtos', dadosProduto)
     }
 
