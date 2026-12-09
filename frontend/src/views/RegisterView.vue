@@ -13,7 +13,7 @@
             </h1>
 
             <p class="text-medium-emphasis mt-2">
-              Faça parte da Feira MaisArtesão de Currais Novos
+              Faça parte do Centro de Artesanato de Currais Novos
             </p>
           </div>
 
@@ -83,16 +83,18 @@
               required
             />
 
-            <!-- Campo exclusivo para artesãos -->
-            <v-text-field
+            <v-combobox
               v-if="tipo === 'ARTESAO'"
               v-model="especialidade"
-              label="Especialidade artesanal"
+              :items="especialidadesSugeridas"
+              label="Especialidade"
+              placeholder="Selecione ou digite uma nova especialidade"
               prepend-inner-icon="mdi-palette-outline"
               variant="outlined"
-              maxlength="100"
-              counter="100"
-              required
+              clearable
+              hint="Escolha uma opção da lista ou digite uma nova"
+              persistent-hint
+              class="mb-3"
             />
 
             <v-text-field
@@ -167,7 +169,7 @@ const cpf = ref('')
 const endereco = ref('')
 const senha = ref('')
 const confirmarSenha = ref('')
-const especialidade = ref('')
+const especialidade = ref<string | null>('')
 
 const tipo = ref<UserType>('CLIENTE')
 const mostrarSenha = ref(false)
@@ -183,6 +185,17 @@ const tipos = [
     title: 'Artesão — cadastrar peças',
     value: 'ARTESAO',
   },
+]
+
+const especialidadesSugeridas = [
+  'Bordados e Rendas',
+  'Cerâmica e Barro',
+  'Trabalhos em Madeira',
+  'Crochê e Tricó',
+  'Bijuterias e Acessórios',
+  'Couro Artesanal',
+  'Esculturas',
+  'Tecelagem',
 ]
 
 async function cadastrar() {
@@ -209,10 +222,9 @@ async function cadastrar() {
     return
   }
 
-  if (
-    tipo.value === 'ARTESAO' &&
-    !especialidade.value.trim()
-  ) {
+  const especialidadeLimpa = (especialidade.value ?? '').trim()
+
+  if (tipo.value === 'ARTESAO' && !especialidadeLimpa) {
     erro.value = 'Informe sua especialidade artesanal.'
     return
   }
@@ -232,7 +244,7 @@ async function cadastrar() {
     if (tipo.value === 'ARTESAO') {
       await api.post('/artesaos', {
         ...dadosBasicos,
-        especialidade: especialidade.value.trim(),
+        especialidade: especialidadeLimpa,
       })
     } else {
       await api.post('/usuarios', {

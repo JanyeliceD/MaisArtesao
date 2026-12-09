@@ -3,18 +3,13 @@
     <Navbar />
 
     <v-container class="page-container py-8">
-      <!-- Cabeçalho -->
       <div class="d-flex flex-wrap align-center justify-space-between ga-4 mb-6">
         <div>
           <p class="text-overline text-primary font-weight-bold mb-1">
             PAINEL DE CONTROLE ADMINISTRATIVO
           </p>
-          <h1 class="text-h4 font-weight-bold">
-            Dashboard &amp; Gestão de Usuários
-          </h1>
-          <p class="text-medium-emphasis mt-1">
-            Indicadores de comissão, faturamento, artesãos e contas do sistema
-          </p>
+         
+          
         </div>
 
         <div class="d-flex flex-wrap align-center ga-2">
@@ -39,69 +34,6 @@
         </div>
       </div>
 
-      <!-- Filtros -->
-      <v-card rounded="lg" variant="outlined" class="pa-4 mb-6">
-        <v-row align="center" density="compact">
-          <v-col cols="12" sm="6" md="4">
-            <v-text-field
-              v-model="busca"
-              label="Buscar por nome ou e-mail"
-              prepend-inner-icon="mdi-magnify"
-              density="compact"
-              variant="outlined"
-              clearable
-              hide-details
-            />
-          </v-col>
-
-          <v-col cols="12" sm="6" md="3">
-            <v-select
-              v-model="filtroTipo"
-              :items="opcoesTipo"
-              item-title="label"
-              item-value="value"
-              label="Perfil"
-              density="compact"
-              variant="outlined"
-              hide-details
-            />
-          </v-col>
-
-          <v-col cols="12" sm="6" md="3">
-            <v-select
-              v-model="periodoSelecionado"
-              :items="opcoesPeriodo"
-              item-title="label"
-              item-value="value"
-              label="Período do relatório"
-              prepend-inner-icon="mdi-calendar-range"
-              density="compact"
-              variant="outlined"
-              hide-details
-              @update:model-value="carregarDadosDashboard"
-            />
-          </v-col>
-
-          <v-col cols="12" sm="6" md="2" class="d-flex justify-end">
-            <v-btn
-              variant="text"
-              color="secondary"
-              prepend-icon="mdi-filter-off"
-              @click="limparFiltros"
-            >
-              Limpar
-            </v-btn>
-          </v-col>
-        </v-row>
-
-        <div class="d-flex flex-wrap align-center justify-space-between ga-2 mt-3 pt-3 border-t text-caption text-medium-emphasis">
-          <span>{{ descricaoIntervalo }}</span>
-          <span v-if="intervaloDatas.dataInicio || intervaloDatas.dataFim">
-            Filtro: {{ intervaloDatas.dataInicio || 'início' }} até {{ intervaloDatas.dataFim || 'hoje' }}
-          </span>
-        </div>
-      </v-card>
-
       <!-- Erro -->
       <v-alert
         v-if="erro"
@@ -114,7 +46,7 @@
         {{ erro }}
       </v-alert>
 
-      <!-- KPIs Principais -->
+     
       <v-row class="mb-6">
         <v-col cols="12" sm="6" lg="3">
           <v-card rounded="lg" variant="outlined" class="pa-4 h-100">
@@ -179,13 +111,12 @@
               +{{ resumoApi.totalEntradas }} / -{{ resumoApi.totalSaidas }}
             </div>
             <div class="text-caption text-medium-emphasis mt-1">
-              {{ resumoApi.quantidadeMovimentacoes }} movimentação(ões) no período
+              {{ resumoApi.quantidadeMovimentacoes }} movimentação(ões) registradas
             </div>
           </v-card>
         </v-col>
       </v-row>
 
-      <!-- Gráficos -->
       <v-row class="mb-6">
         <!-- Gráfico de Barras -->
         <v-col cols="12" lg="8">
@@ -196,7 +127,7 @@
                   Evolução Financeira por Data
                 </h2>
                 <p class="text-caption text-medium-emphasis">
-                  Vendas concluídas no período selecionado
+                  Vendas concluídas registradas
                 </p>
               </div>
 
@@ -217,7 +148,7 @@
               v-if="serieTemporal.length === 0"
               class="py-12 text-center text-medium-emphasis"
             >
-              Nenhuma venda concluída encontrada no período selecionado.
+              Nenhuma venda concluída encontrada.
             </div>
 
             <div v-else class="chart-bars-wrapper pt-4">
@@ -248,7 +179,6 @@
           </v-card>
         </v-col>
 
-        <!-- Gráfico de Rosca: Perfis de Usuário -->
         <v-col cols="12" lg="4">
           <v-card rounded="lg" variant="outlined" class="pa-4 h-100">
             <h2 class="text-subtitle-1 font-weight-bold mb-1">
@@ -312,7 +242,68 @@
         </v-col>
       </v-row>
 
-      <!-- Resumo por Artesão + Tabela de Usuários -->
+      <v-card rounded="lg" variant="outlined" class="pa-4 mb-6">
+        <div class="d-flex flex-wrap align-center justify-space-between ga-2 mb-3">
+          <div>
+            <h2 class="text-subtitle-1 font-weight-bold">
+              Produtos Mais Vendidos
+            </h2>
+            <p class="text-caption text-medium-emphasis">
+              Ranking por quantidade vendida
+            </p>
+          </div>
+
+          <v-chip
+            v-if="produtosMaisVendidos.length > 0"
+            color="primary"
+            size="small"
+            variant="tonal"
+          >
+            Top {{ produtosMaisVendidos.length }}
+          </v-chip>
+        </div>
+
+        <div
+          v-if="produtosMaisVendidos.length === 0"
+          class="py-6 text-center text-body-2 text-medium-emphasis"
+        >
+          Nenhuma peça vendida encontrada.
+        </div>
+
+        <v-table v-else density="comfortable">
+          <thead>
+            <tr>
+              <th style="width: 72px">Posição</th>
+              <th>Produto</th>
+              <th>Artesão</th>
+              <th class="text-right">Qtd. Vendida</th>
+              <th class="text-right">Faturamento</th>
+              <th class="text-right">Comissão</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(prod, idx) in produtosMaisVendidos" :key="prod.chave">
+              <td>
+                <v-chip
+                  :color="idx === 0 ? 'amber-darken-2' : idx === 1 ? 'grey' : idx === 2 ? 'brown' : 'default'"
+                  size="x-small"
+                  variant="tonal"
+                >
+                  {{ idx + 1 }}º
+                </v-chip>
+              </td>
+              <td class="font-weight-medium">{{ prod.nomeProduto }}</td>
+              <td class="text-medium-emphasis">{{ prod.nomeArtesao }}</td>
+              <td class="text-right font-weight-bold">{{ prod.quantidadeVendida }} un.</td>
+              <td class="text-right text-success font-weight-medium">
+                {{ formatarMoeda(prod.faturamento) }}
+              </td>
+              <td class="text-right">{{ formatarMoeda(prod.comissao) }}</td>
+            </tr>
+          </tbody>
+        </v-table>
+      </v-card>
+
       <v-row>
         <v-col cols="12" lg="5">
           <v-card rounded="lg" variant="outlined" class="pa-4 h-100">
@@ -322,7 +313,7 @@
                   Resumo por Artesão
                 </h2>
                 <p class="text-caption text-medium-emphasis">
-                  Faturamento, comissão e peças no período
+                  Faturamento, comissão e peças vendidas
                 </p>
               </div>
               <v-icon color="warning" icon="mdi-trophy-outline" />
@@ -369,7 +360,7 @@
               v-else
               class="py-8 text-center text-body-2 text-medium-emphasis"
             >
-              Nenhuma venda por artesão no período selecionado.
+              Nenhuma venda por artesão encontrada.
             </div>
           </v-card>
         </v-col>
@@ -417,8 +408,6 @@ import { api } from '@/services/api'
 import { useAuthStore, type UserType } from '@/stores/auth.store'
 import { baixarRelatorioAdminPdf } from '@/services/relatorioPdf.service'
 
-type PeriodoOpcao = '30d' | '60d' | '1y' | 'all'
-
 interface ResumoBackend {
   quantidadeVendas: number
   faturamentoBruto: number
@@ -440,6 +429,26 @@ interface ArtesaoRelatorio {
   repasse: number
 }
 
+interface ItemVendaRelatorio {
+  idProduto?: number
+  id_produto?: number
+  nomeProduto?: string
+  nome?: string
+  produto?: {
+    id_produto?: number
+    id?: number
+    nome?: string
+    artesao?: {
+      nome?: string
+      usuario?: { nome?: string }
+    }
+  }
+  quantidade: number
+  precoUnitario: number
+  valorComissao: number
+  valorRepasse: number
+}
+
 interface VendaRelatorio {
   idVenda: number
   dataVenda: string
@@ -447,12 +456,7 @@ interface VendaRelatorio {
   nomeCliente: string
   nomeArtesao: string
   valorTotal: number
-  itens?: Array<{
-    quantidade: number
-    precoUnitario: number
-    valorComissao: number
-    valorRepasse: number
-  }>
+  itens?: ItemVendaRelatorio[]
 }
 
 interface RelatorioAdminResponse {
@@ -480,6 +484,15 @@ interface UsuarioItem {
   tipo: UserType
 }
 
+interface ProdutoRankingAdmin {
+  chave: string
+  nomeProduto: string
+  nomeArtesao: string
+  quantidadeVendida: number
+  faturamento: number
+  comissao: number
+}
+
 const auth = useAuthStore()
 
 const carregando = ref(false)
@@ -488,7 +501,6 @@ const erro = ref('')
 
 const busca = ref('')
 const filtroTipo = ref<'TODOS' | UserType>('TODOS')
-const periodoSelecionado = ref<PeriodoOpcao>('all')
 const modoGraficoBarra = ref<'comissao' | 'faturamento' | 'vendas'>('comissao')
 
 const resumoApi = ref<ResumoBackend>({
@@ -515,54 +527,6 @@ const labels: Record<UserType, string> = {
   ARTESAO: 'Artesão',
   CLIENTE: 'Cliente',
 }
-
-const opcoesTipo = [
-  { label: 'Todos os perfis', value: 'TODOS' },
-  { label: 'Artesão', value: 'ARTESAO' },
-  { label: 'Cliente', value: 'CLIENTE' },
-  { label: 'Administrador', value: 'ADMIN' },
-]
-
-const opcoesPeriodo: Array<{ label: string; value: PeriodoOpcao }> = [
-  { label: 'Todo o período', value: 'all' },
-  { label: 'Últimos 30 dias', value: '30d' },
-  { label: 'Últimos 60 dias', value: '60d' },
-  { label: 'Último 1 ano', value: '1y' },
-]
-
-function formatarDataLocalIso(data: Date): string {
-  const ano = data.getFullYear()
-  const mes = String(data.getMonth() + 1).padStart(2, '0')
-  const dia = String(data.getDate()).padStart(2, '0')
-  return `${ano}-${mes}-${dia}`
-}
-
-const intervaloDatas = computed<{ dataInicio?: string; dataFim?: string }>(() => {
-  if (periodoSelecionado.value === 'all') {
-    return {}
-  }
-
-  const hoje = new Date()
-  const inicio = new Date(hoje)
-
-  if (periodoSelecionado.value === '30d') {
-    inicio.setDate(hoje.getDate() - 30)
-  } else if (periodoSelecionado.value === '60d') {
-    inicio.setDate(hoje.getDate() - 60)
-  } else if (periodoSelecionado.value === '1y') {
-    inicio.setFullYear(hoje.getFullYear() - 1)
-  }
-
-  return {
-    dataInicio: formatarDataLocalIso(inicio),
-    dataFim: formatarDataLocalIso(hoje),
-  }
-})
-
-const descricaoIntervalo = computed(() => {
-  const atual = opcoesPeriodo.find((o) => o.value === periodoSelecionado.value)
-  return `Exibindo: ${atual?.label ?? 'Todo o período'}`
-})
 
 const resumoPerfis = [
   { tipo: 'ARTESAO' as UserType, label: 'Artesãos', corHex: '#D95D24' },
@@ -613,6 +577,76 @@ const artesoesOrdenados = computed<ArtesaoRelatorio[]>(() =>
     (a, b) => Number(b.faturamento || 0) - Number(a.faturamento || 0),
   ),
 )
+
+const produtosMaisVendidos = computed<ProdutoRankingAdmin[]>(() => {
+  const mapa = new Map<
+    string,
+    {
+      chave: string
+      nomeProduto: string
+      nomeArtesao: string
+      quantidadeVendida: number
+      faturamentoCentavos: number
+      comissaoCentavos: number
+    }
+  >()
+
+  for (const venda of vendasApi.value) {
+    if (venda.status === 'CANCELADA') continue
+
+    const artesaoVenda = venda.nomeArtesao || 'Não informado'
+
+    for (const item of venda.itens ?? []) {
+      const idProd =
+        item.idProduto ??
+        item.id_produto ??
+        item.produto?.id_produto ??
+        item.produto?.id
+
+      const nomeProd =
+        item.nomeProduto ||
+        item.produto?.nome ||
+        item.nome ||
+        (idProd ? `Peça #${idProd}` : 'Peça artesanal')
+
+      const artesaoProd =
+        item.produto?.artesao?.nome ||
+        item.produto?.artesao?.usuario?.nome ||
+        artesaoVenda
+
+      const chave = idProd ? `id-${idProd}` : `nome-${nomeProd}-${artesaoProd}`
+      const qtd = Number(item.quantidade || 0)
+      const precoUnit = Number(item.precoUnitario || 0)
+      const comissaoItem = Number(item.valorComissao || 0)
+
+      const atual = mapa.get(chave) ?? {
+        chave,
+        nomeProduto: nomeProd,
+        nomeArtesao: artesaoProd,
+        quantidadeVendida: 0,
+        faturamentoCentavos: 0,
+        comissaoCentavos: 0,
+      }
+
+      atual.quantidadeVendida += qtd
+      atual.faturamentoCentavos += Math.round(qtd * precoUnit * 100)
+      atual.comissaoCentavos += Math.round(comissaoItem * 100)
+      mapa.set(chave, atual)
+    }
+  }
+
+  return Array.from(mapa.values())
+    .sort((a, b) => b.quantidadeVendida - a.quantidadeVendida)
+    .slice(0, 10)
+    .map((p) => ({
+      chave: p.chave,
+      nomeProduto: p.nomeProduto,
+      nomeArtesao: p.nomeArtesao,
+      quantidadeVendida: p.quantidadeVendida,
+      faturamento: p.faturamentoCentavos / 100,
+      comissao: p.comissaoCentavos / 100,
+    }))
+})
 
 const serieTemporal = computed<PontoSerie[]>(() => {
   const mapa = new Map<
@@ -707,23 +741,8 @@ function formatarMoedaCurta(valor: number): string {
   return formatarMoeda(valor)
 }
 
-function limparFiltros() {
-  busca.value = ''
-  filtroTipo.value = 'TODOS'
-  periodoSelecionado.value = 'all'
-  carregarDadosDashboard()
-}
-
 async function buscarRelatorioAdmin() {
-  const params: Record<string, string> = {}
-  const { dataInicio, dataFim } = intervaloDatas.value
-  if (dataInicio) params.dataInicio = dataInicio
-  if (dataFim) params.dataFim = dataFim
-
-  const { data } = await api.get<RelatorioAdminResponse>(
-    '/vendas/relatorio-admin',
-    { params },
-  )
+  const { data } = await api.get<RelatorioAdminResponse>('/vendas/relatorio-admin')
 
   resumoApi.value = {
     quantidadeVendas: Number(data?.resumo?.quantidadeVendas ?? 0),
@@ -764,8 +783,7 @@ async function exportarPdf() {
   erro.value = ''
 
   try {
-    const { dataInicio, dataFim } = intervaloDatas.value
-    await baixarRelatorioAdminPdf(dataInicio, dataFim)
+    await baixarRelatorioAdminPdf()
   } catch (error: unknown) {
     const err = error as { response?: { data?: { message?: string } } }
     erro.value =
@@ -832,4 +850,4 @@ onMounted(carregarDadosDashboard)
   font-size: 11px;
   fill: #757575;
 }
-</style>grep -n -C 12 "valorComissao\|valorRepasse" ~/MaisArtesao/backend/src/vendas/vendas.service.ts
+</style>

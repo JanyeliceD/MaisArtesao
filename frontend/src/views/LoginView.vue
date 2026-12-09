@@ -40,6 +40,7 @@
           </v-card-text>
           <v-divider class="my-2" />
           <div class="text-center text-body-2 mb-3">Ainda não tem conta? <RouterLink to="/cadastro" class="font-weight-bold text-primary">Cadastre-se</RouterLink></div>
+        </v-card>
       </v-col>
     </v-row>
   </v-container>
