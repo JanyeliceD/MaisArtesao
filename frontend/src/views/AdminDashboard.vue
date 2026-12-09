@@ -8,12 +8,8 @@
           <p class="text-overline text-primary font-weight-bold mb-1">
             PAINEL DE CONTROLE ADMINISTRATIVO
           </p>
-          <h1 class="text-h4 font-weight-bold">
-            Dashboard &amp; Gestão de Usuários
-          </h1>
-          <p class="text-medium-emphasis mt-1">
-            Indicadores de comissão, faturamento, artesãos e contas do sistema
-          </p>
+         
+          
         </div>
 
         <div class="d-flex flex-wrap align-center ga-2">
